@@ -8,6 +8,7 @@ import centroid from "@turf/centroid";
 import type { Bbox } from "../types.js";
 import { applySimplify } from "./normalize.js";
 import { toleranceForMaxZoom } from "./inspect.js";
+import { simplifyCollection } from "./topologySimplify.js";
 
 function asFeat(f: Feature<Geometry | null>): Feature<Geometry> | null {
   if (!f.geometry) return null;
@@ -34,10 +35,10 @@ export function centroidsOf(
 export function simplifyForZoom(
   fc: FeatureCollection<Geometry | null>,
   maxZoom: number,
+  warnings: string[] = [],
 ): { fc: FeatureCollection<Geometry | null>; simplified: boolean; tolerance: number } {
   const tolerance = toleranceForMaxZoom(maxZoom);
-  const warnings: string[] = [];
-  const { fc: out, simplified } = applySimplify(fc, tolerance, warnings);
+  const { fc: out, simplified } = simplifyCollection(fc, tolerance, warnings);
   return { fc: out, simplified, tolerance };
 }
 

@@ -72,13 +72,14 @@ export function registerFileCommands(program: Command): void {
     .action(async (file: string, opts: { out: string; maxZoom: string }) => {
       const { fc, geo } = await readGeojsonFile(file);
       const z = Number(opts.maxZoom);
-      const { fc: simplified, simplified: was, tolerance } = simplifyForZoom(fc, z);
+      const warnings: string[] = [...(geo?.warnings ?? [])];
+      const { fc: simplified, simplified: was, tolerance } = simplifyForZoom(fc, z, warnings);
       const out = toResult(simplified, {
         source: geo?.source ?? "nominatim",
         reason: `simplify maxZoom=${z} (tolerance=${tolerance})`,
         attribution: geo?.attribution ?? "",
         queries: geo?.queries ?? [],
-        warnings: was ? [`Vereinfacht für maxZoom ${z}`] : [],
+        warnings,
         simplified: was,
       });
       await writeAndSummarize(out, opts.out);

@@ -43,6 +43,10 @@ export type FetchOptions = {
   scale?: Scale;
   timeoutSec?: number;
   layer?: Vg250Layer;
+  /** MapLibre-Ziel-zoom: vereinfacht sinnvoll statt blindem --simplify auto */
+  maxZoom?: number;
+  /** -o gesetzt: volle Geometrie, auto-simplify aus */
+  fileOutput?: boolean;
 };
 
 export type RouteDecision = {

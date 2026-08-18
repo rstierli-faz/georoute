@@ -28,14 +28,18 @@ Nach `npm link` oder `npm run build` + `npx geo` aus einem Viz-Projekt:
 geo fetch "Deutschland" --out public/de.geojson
 geo fetch "Hessen" --out src/lib/data/hessen.geojson
 geo fetch "Mainz" --intent boundary --out src/lib/data/mainz.geojson
-geo fetch "alle Kreise in Bayern" --out src/lib/data/by-kreise.geojson
+geo fetch "alle Kreise in Rheinland-Pfalz" --out public/rlp-kreise.geojson
+geo fetch "alle Kreise in Rheinland-Pfalz" --for-map -o public/rlp-kreise.geojson
+geo fetch "Hessen" --max-zoom 6 -o public/hessen.geojson
 geo fetch "Museen in Mainz" --out src/lib/data/museums.geojson
 geo reverse "50.11,8.68" --out /tmp/rev.geojson
 geo lookup R62422 --out /tmp/hessen.geojson
 geo explain "Museen in Mainz"
 ```
 
-Stdout ist nur die Kurzinfo (Pfad, Anzahl, Quelle, Attribution). Die Geometrie steht in `-o` / `--out`.
+Stdout ist nur die Kurzinfo (Pfad, Anzahl, Quelle, Attribution). Die Geometrie steht in `-o` / `--out` — standardmäßig **voll** von der Quelle.
+
+**Geometrie-Qualität:** Ohne Option bekommst du die volle Quell-Geometrie (gut für Karten). Für kleinere Dateien: `--for-map` (vereinfacht auf `maxZoom 10`, **topologie-erhaltend** — keine Lücken zwischen Kreisen) oder `--max-zoom 6`. Bei sehr großen Flächen zeigt die Kurzinfo einen Hinweis.
 
 ## Dateien weiterverarbeiten
 
@@ -59,18 +63,20 @@ npm run geo -- attribution public/de.geojson
 | Query | Quelle |
 |---|---|
 | `Deutschland`, `DE`, `alle Länder` | Natural Earth |
-| `Hessen`, `Bayern`, `alle Kreise in …` | BKG VG250 |
-| `Mainz` mit `--intent boundary` | BKG VG250 (Gemeinde/Kreis) |
-| `Hessen`, `Frankfurt` | Nominatim |
+| `Hessen`, `Bayern`, `alle Kreise in …` | BKG VG250 (Bundesländer, Kreise) |
+| `alle Gemeinden in Hessen` | BKG VG250 (Gemeinden) |
+| `07315000` (AGS) | BKG VG250 (Gemeinde/Kreis/Land je Länge) |
+| `Mainz` mit `--intent boundary` | BKG VG250 (Gemeinde, Fallback Kreis) |
+| `Frankfurt`, `Römerberg` | Nominatim |
 | `Museen in Mainz` | Nominatim (Gebiet) + Overpass (Tags) |
 | `50.11,8.68` | Nominatim reverse |
 | `R62422` | Nominatim lookup |
 
-`--source` und `--intent` überschreiben die Wahl. `--geometry full|bbox|centroid|none`. `--simplify auto`. `--scale 110m|50m|10m` nur Natural Earth (`10m` wird einmal nach `.cache` geladen).
+`--source` und `--intent` überschreiben die Wahl. `--source bkg` erzwingt BKG, `--layer sta|lan|rbz|krs|vwg|gem` wählt die VG250-Ebene. `--geometry full|bbox|centroid|none`. Standard: volle Geometrie in `-o`. `--for-map` oder `--max-zoom N` vereinfacht für MapLibre. `--scale 110m|50m|10m` nur Natural Earth (`10m` wird einmal nach `.cache` geladen).
 
 ## Policy
 
-Nominatim: max. 1 Request/s, gültiger User-Agent, Cache an. Overpass: Queries immer auf ein Gebiet begrenzen. OSM-Daten: ODbL, Natural Earth: Public Domain.
+Nominatim: max. 1 Request/s, gültiger User-Agent, Cache an. Overpass: Queries immer auf ein Gebiet begrenzen. OSM-Daten: ODbL. Natural Earth: Public Domain. BKG VG250: `© GeoBasis-DE / BKG, dl-de/by-2-0` (Jedermann, kein Auth nötig).
 
 ## Library
 

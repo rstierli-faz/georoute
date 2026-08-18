@@ -33,7 +33,9 @@ function commonOpts(cmd: Command): Command {
     .option("--source <source>", "auto|nominatim|overpass|hybrid|naturalearth|bkg", "auto")
     .option("--layer <layer>", "VG250: sta|lan|rbz|krs|vwg|gem")
     .option("--geometry <mode>", "none|bbox|centroid|full", "full")
-    .option("--simplify <n>", "Toleranz in Grad, oder auto", "auto")
+    .option("--simplify <n>", "Toleranz in Grad (0=aus), oder auto", "0")
+    .option("--max-zoom <n>", "MapLibre-maxZoom: vereinfacht für Karten (statt blindem auto)")
+    .option("--for-map", "Kurzform: --max-zoom 10")
     .option("--limit <n>", "max. Features", "200")
     .option("--lang <code>", "Sprache", "de")
     .option("--bbox <west,south,east,north>", "Suchraum")
@@ -43,15 +45,22 @@ function commonOpts(cmd: Command): Command {
     .option("--timeout <sec>", "Overpass-Timeout", "25");
 }
 
-function toOptions(opts: Record<string, string | undefined>, query?: string): FetchOptions {
-  const simplifyRaw = opts.simplify ?? "auto";
+function toOptions(
+  opts: Record<string, string | undefined>,
+  query?: string,
+): FetchOptions {
+  const simplifyRaw = opts.simplify ?? "0";
   const simplify = simplifyRaw === "auto" ? "auto" : Number(simplifyRaw);
+  const maxZoomRaw = opts.forMap ? "10" : opts.maxZoom;
+  const maxZoom = maxZoomRaw ? Number(maxZoomRaw) : undefined;
   return {
     query,
     intent: opts.intent as Intent,
     source: opts.source as Source,
     geometry: opts.geometry as GeometryMode,
-    simplify: typeof simplify === "number" && !Number.isFinite(simplify) ? "auto" : simplify,
+    simplify: typeof simplify === "number" && !Number.isFinite(simplify) ? 0 : simplify,
+    maxZoom: maxZoom != null && Number.isFinite(maxZoom) ? maxZoom : undefined,
+    fileOutput: Boolean(opts.out),
     limit: Number(opts.limit ?? 200),
     lang: opts.lang,
     bbox: parseBbox(opts.bbox),

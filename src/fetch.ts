@@ -10,8 +10,11 @@ import {
   applyGeometryMode,
   applyLimit,
   applySimplify,
+  countCoords,
   wrapResult,
 } from "./geo/normalize.js";
+import { simplifyCollection } from "./geo/topologySimplify.js";
+import { simplifyForZoom } from "./geo/transform.js";
 import { decideRoute, pickScale } from "./router/decide.js";
 import { lookupTag } from "./router/tagMap.js";
 import type { FetchOptions, GeoResult, OsmTag } from "./types.js";
@@ -86,12 +89,34 @@ function finish(
 ): GeoResult {
   const limited = applyLimit(fc, opts.limit, meta.warnings);
   const geom = applyGeometryMode(limited, opts.geometry ?? "full");
-  const { fc: simplified, simplified: wasSimplified } = applySimplify(
-    geom,
-    opts.simplify ?? "auto",
-    meta.warnings,
-  );
-  return wrapResult(simplified, {
+
+  let outFc = geom;
+  let wasSimplified = false;
+
+  if (opts.maxZoom != null) {
+    const { fc: zFc, simplified, tolerance } = simplifyForZoom(geom, opts.maxZoom, meta.warnings);
+    outFc = zFc;
+    wasSimplified = simplified;
+  } else if (typeof opts.simplify === "number" && opts.simplify > 0) {
+    const { fc: sFc, simplified } = simplifyCollection(geom, opts.simplify, meta.warnings);
+    outFc = sFc;
+    wasSimplified = simplified;
+  } else {
+    const simplifyOpt =
+      opts.simplify === "auto" && opts.fileOutput ? 0 : (opts.simplify ?? 0);
+    const { fc: sFc, simplified } = applySimplify(geom, simplifyOpt, meta.warnings);
+    outFc = sFc;
+    wasSimplified = simplified;
+  }
+
+  const coordCount = outFc.features.reduce((n, f) => n + countCoords(f.geometry), 0);
+  if (!wasSimplified && coordCount > 15_000 && !opts.maxZoom) {
+    meta.warnings.push(
+      `Große Geometrie (${coordCount} Koordinaten). Für Karten: --max-zoom 10 oder geo simplify -o … --max-zoom 10`,
+    );
+  }
+
+  return wrapResult(outFc, {
     ...meta,
     simplified: wasSimplified,
   });
