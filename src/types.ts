@@ -1,9 +1,10 @@
 import type { Feature as GjFeature, FeatureCollection, Geometry } from "geojson";
 
-export type Source = "auto" | "nominatim" | "overpass" | "hybrid" | "naturalearth";
+export type Source = "auto" | "nominatim" | "overpass" | "hybrid" | "naturalearth" | "bkg";
 export type Intent = "auto" | "place" | "boundary" | "features" | "reverse" | "lookup";
 export type GeometryMode = "none" | "bbox" | "centroid" | "full";
 export type Scale = "auto" | "110m" | "50m" | "10m";
+export type Vg250Layer = "sta" | "lan" | "rbz" | "krs" | "vwg" | "gem";
 
 export type Bbox = [west: number, south: number, east: number, north: number];
 
@@ -41,6 +42,7 @@ export type FetchOptions = {
   source?: Source;
   scale?: Scale;
   timeoutSec?: number;
+  layer?: Vg250Layer;
 };
 
 export type RouteDecision = {
@@ -53,4 +55,9 @@ export type RouteDecision = {
   reverse?: { lat: number; lon: number };
   countryQuery?: string;
   allCountries?: boolean;
+  bkg?: {
+    layers: Vg250Layer[];
+    cqlFilter: string;
+    queryLabel: string;
+  };
 };

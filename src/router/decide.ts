@@ -6,6 +6,12 @@ import {
   parseOsmId,
 } from "./intents.js";
 import { lookupTag } from "./tagMap.js";
+import {
+  cqlLiteral,
+  parseGermanAdminQuery,
+  parseVg250Layer,
+  resolveBoundaryAdmin,
+} from "../geo/bkg.js";
 
 export function decideRoute(opts: FetchOptions): RouteDecision {
   const query = (opts.query ?? "").trim();
@@ -41,6 +47,18 @@ export function decideRoute(opts: FetchOptions): RouteDecision {
       source: forced === "overpass" ? "overpass" : "nominatim",
       reason: "OSM-ID",
       osmId: osmId ?? query,
+    };
+  }
+
+  const layerOverride = parseVg250Layer(opts.layer);
+
+  const germanAdmin = query ? parseGermanAdminQuery(query, layerOverride) : undefined;
+  if (germanAdmin && !forced) {
+    return {
+      intent: "boundary",
+      source: "bkg",
+      reason: "Deutsche Verwaltung → BKG VG250",
+      bkg: germanAdmin,
     };
   }
 
@@ -87,11 +105,37 @@ export function decideRoute(opts: FetchOptions): RouteDecision {
     }
   }
 
-  if (intentIn === "boundary") {
+  if (forced === "bkg") {
+    const q = query || "";
+    const countryForced = q ? looksLikeCountry(q) : undefined;
+    if (countryForced && !countryForced.all) {
+      return {
+        intent: "boundary",
+        source: "bkg",
+        reason: "source=bkg (amtlicher Staat)",
+        bkg: {
+          layers: [layerOverride ?? "sta"],
+          cqlFilter: `gen=${cqlLiteral("Deutschland")}`,
+          queryLabel: "Deutschland",
+        },
+      };
+    }
+    const bkg = resolveBoundaryAdmin(q, layerOverride);
     return {
       intent: "boundary",
-      source: "nominatim",
-      reason: "Fläche unterhalb Staat → Nominatim Polygon",
+      source: "bkg",
+      reason: "source=bkg",
+      bkg,
+    };
+  }
+
+  if (intentIn === "boundary") {
+    const q = query || "";
+    return {
+      intent: "boundary",
+      source: "bkg",
+      reason: "Fläche unterhalb Staat → BKG VG250",
+      bkg: resolveBoundaryAdmin(q, layerOverride),
     };
   }
 

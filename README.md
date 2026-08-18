@@ -1,7 +1,7 @@
 # geo
 
-CLI und Library: GeoJSON aus **Nominatim**, **Overpass** und **Natural Earth**.  
-Ländergrenzen kommen aus Natural Earth (offline). OSM-Orte und Features über die Public APIs.
+CLI und Library: GeoJSON aus **Nominatim**, **Overpass**, **Natural Earth** und **BKG VG250** (amtliche DE-Verwaltung).  
+Ländergrenzen kommen aus Natural Earth (offline). DE-Bundesländer, Kreise und Gemeinden aus BKG WFS. OSM-Orte und Features über die Public APIs.
 
 Kein MCP in Phase 1 — Commands im Terminal oder durch den Cursor-Agenten.
 
@@ -26,6 +26,9 @@ Nach `npm link` oder `npm run build` + `npx geo` aus einem Viz-Projekt:
 
 ```bash
 geo fetch "Deutschland" --out public/de.geojson
+geo fetch "Hessen" --out src/lib/data/hessen.geojson
+geo fetch "Mainz" --intent boundary --out src/lib/data/mainz.geojson
+geo fetch "alle Kreise in Bayern" --out src/lib/data/by-kreise.geojson
 geo fetch "Museen in Mainz" --out src/lib/data/museums.geojson
 geo reverse "50.11,8.68" --out /tmp/rev.geojson
 geo lookup R62422 --out /tmp/hessen.geojson
@@ -56,6 +59,8 @@ npm run geo -- attribution public/de.geojson
 | Query | Quelle |
 |---|---|
 | `Deutschland`, `DE`, `alle Länder` | Natural Earth |
+| `Hessen`, `Bayern`, `alle Kreise in …` | BKG VG250 |
+| `Mainz` mit `--intent boundary` | BKG VG250 (Gemeinde/Kreis) |
 | `Hessen`, `Frankfurt` | Nominatim |
 | `Museen in Mainz` | Nominatim (Gebiet) + Overpass (Tags) |
 | `50.11,8.68` | Nominatim reverse |

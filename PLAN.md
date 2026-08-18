@@ -649,7 +649,7 @@ Empfehlung, falls nichts Gegenteiliges kommt:
 - [x] Natural Earth `admin_0_countries` bundlen (110m / 50m), Lookup ISO/Name, `scale=auto`; 10m on-demand
 - [ ] GISCO (EU NUTS / amtliche EU-Länder, wenn Natural Earth nicht reicht)
 - [ ] Optional: lokale Overpass-Instanz (Geofabrik DE), nur URL umbiegen
-- [ ] BKG VG250 WFS (DE-Verwaltung unterhalb Staat)
+- [x] BKG VG250 WFS (DE-Verwaltung: Länder, Kreise, Gemeinden, AGS)
 - [ ] geoBoundaries ADM1+ global
 - [ ] OpenRouteService (HeiGIT) für Isochronen — nur mit Key
 - [ ] Open-Meteo Elevation
@@ -664,4 +664,4 @@ Empfehlung, falls nichts Gegenteiliges kommt:
 
 ## 9. Nächster konkreter Schritt
 
-Fetch und Datei-Tools sind nutzbar (`inspect` / `pmtiles` / `join` / `snippet`). Nächster Schritt: **BKG VG250** (DE-Länder/Kreise/Gemeinden, WFS, CRS), nicht noch eine Live-API.
+Fetch und Datei-Tools sind nutzbar. BKG VG250 für DE-Verwaltung ist angebunden. Nächster Schritt: GISCO (NUTS/Eurostat) oder MCP-Adapter.

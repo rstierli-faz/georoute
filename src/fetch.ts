@@ -3,6 +3,8 @@ import type { GeoConfig } from "./config.js";
 import { nominatimLookup, nominatimReverse, nominatimSearch } from "./clients/nominatim.js";
 import { buildFeatureQl, buildLookupQl, overpassAreaId, overpassQuery } from "./clients/overpass.js";
 import { osmJsonToGeojson } from "./geo/osmtogeojson.js";
+import { buildWfsUrl, wfsGetFeature } from "./clients/bkg.js";
+import { bkgAttribution, type BkgAdminRequest } from "./geo/bkg.js";
 import { loadCountries, matchCountries, NE_ATTRIBUTION } from "./geo/naturalearth.js";
 import {
   applyGeometryMode,
@@ -15,6 +17,39 @@ import { lookupTag } from "./router/tagMap.js";
 import type { FetchOptions, GeoResult, OsmTag } from "./types.js";
 
 const OSM_ATTR = "Data © OpenStreetMap contributors, ODbL 1.0. https://osm.org/copyright";
+
+function attributionForSource(source: GeoResult["geo"]["source"]): string {
+  if (source === "naturalearth") return NE_ATTRIBUTION;
+  if (source === "bkg") return bkgAttribution();
+  return OSM_ATTR;
+}
+
+async function fetchBkgAdmin(
+  cfg: GeoConfig,
+  req: BkgAdminRequest,
+): Promise<{
+  fc: FeatureCollection<Geometry | null>;
+  layer: string;
+  queries: string[];
+  warnings: string[];
+}> {
+  const warnings: string[] = [];
+  const queries: string[] = [];
+  for (const layer of req.layers) {
+    queries.push(buildWfsUrl(cfg, layer, req.cqlFilter));
+    const fc = await wfsGetFeature(cfg, layer, req.cqlFilter);
+    if (fc.features.length) {
+      return { fc, layer, queries, warnings };
+    }
+    warnings.push(`Kein Treffer in vg250_${layer}`);
+  }
+  return {
+    fc: { type: "FeatureCollection", features: [] },
+    layer: req.layers[0]!,
+    queries,
+    warnings,
+  };
+}
 
 function osmTypeId(props: Record<string, unknown> | null): { type: string; id: number } | null {
   if (!props) return null;
@@ -70,7 +105,7 @@ export function explain(opts: FetchOptions): GeoResult {
       source: d.source,
       reason: d.reason,
       queries: [],
-      attribution: d.source === "naturalearth" ? NE_ATTRIBUTION : OSM_ATTR,
+      attribution: attributionForSource(d.source),
       warnings: [],
       simplified: false,
     },
@@ -147,6 +182,20 @@ export async function fetchGeo(cfg: GeoConfig, opts: FetchOptions): Promise<GeoR
       reason: `${d.reason} (${scale})`,
       queries: [`naturalearth ${scale} ${d.allCountries ? "ALL" : d.countryQuery}`],
       attribution: NE_ATTRIBUTION,
+      warnings,
+    });
+  }
+
+  if (d.source === "bkg" && d.bkg) {
+    const { fc, layer, queries, warnings } = await fetchBkgAdmin(cfg, d.bkg);
+    if (!fc.features.length) {
+      warnings.push(`Kein BKG-Treffer für „${d.bkg.queryLabel}“`);
+    }
+    return finish(fc, opts, {
+      source: "bkg",
+      reason: `${d.reason} (vg250_${layer})`,
+      queries,
+      attribution: bkgAttribution(),
       warnings,
     });
   }

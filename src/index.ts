@@ -4,7 +4,7 @@ export { inspectCollection, attributionBlock } from "./geo/inspect.js";
 export { buildPmtiles } from "./geo/pmtiles.js";
 export { maplibreSnippet } from "./geo/snippet.js";
 export { centroidsOf, simplifyForZoom, clipToBbox, clipToMask, dissolveBy } from "./geo/transform.js";
-export { joinCsvToGeojson } from "./geo/join.js";
+export { bkgAttribution, parseGermanAdminQuery, parseVg250Layer } from "./geo/bkg.js";
 export { decideRoute } from "./router/decide.js";
 export { lookupTag, parseTagString } from "./router/tagMap.js";
 export type {

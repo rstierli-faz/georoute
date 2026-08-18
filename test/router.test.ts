@@ -57,10 +57,23 @@ describe("decideRoute", () => {
     expect(d.source).toBe("nominatim");
   });
 
-  it("routes Hessen to nominatim", () => {
+  it("routes Hessen to BKG", () => {
     const d = decideRoute({ query: "Hessen" });
-    expect(d.source).toBe("nominatim");
-    expect(d.intent).toBe("place");
+    expect(d.source).toBe("bkg");
+    expect(d.intent).toBe("boundary");
+    expect(d.bkg?.layers).toEqual(["lan"]);
+  });
+
+  it("routes alle Kreise in Bayern to BKG krs", () => {
+    const d = decideRoute({ query: "alle Kreise in Bayern" });
+    expect(d.source).toBe("bkg");
+    expect(d.bkg?.layers).toEqual(["krs"]);
+  });
+
+  it("routes boundary intent to BKG", () => {
+    const d = decideRoute({ query: "Mainz", intent: "boundary" });
+    expect(d.source).toBe("bkg");
+    expect(d.bkg?.layers).toEqual(["gem", "krs"]);
   });
 
   it("routes OSM id to lookup", () => {

@@ -13,6 +13,8 @@ export type GeoConfig = {
   nominatimUrl: string;
   overpassUrl: string;
   overpassUrls: string[];
+  bkgWfsUrl: string;
+  bkgSrs: string;
   cacheDir: string;
   cacheTtlMs: number;
 };
@@ -58,6 +60,11 @@ export function getConfig(): GeoConfig {
     ),
     overpassUrl: unique[0]!,
     overpassUrls: unique,
+    bkgWfsUrl: (firstEnv("GEO_BKG_WFS_URL") ?? "https://sgx.geodatenzentrum.de/wfs_vg250").replace(
+      /\/$/,
+      "",
+    ),
+    bkgSrs: firstEnv("GEO_BKG_SRS") ?? "EPSG:4326",
     cacheDir: path.isAbsolute(cacheDir) ? cacheDir : path.resolve(process.cwd(), cacheDir),
     cacheTtlMs: Number.isFinite(ttlSec) ? ttlSec * 1000 : 86_400_000,
   };

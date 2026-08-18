@@ -9,6 +9,7 @@ import { parseOsmId } from "./router/intents.js";
 import { parseTagString } from "./router/tagMap.js";
 import { registerFileCommands } from "./cli/fileCommands.js";
 import type { FetchOptions, GeometryMode, Intent, Scale, Source } from "./types.js";
+import { parseVg250Layer } from "./geo/bkg.js";
 
 const program = new Command();
 program
@@ -29,7 +30,8 @@ function commonOpts(cmd: Command): Command {
   return cmd
     .option("-o, --out <file>", "GeoJSON-Datei (sonst nur Kurzinfo auf stdout)")
     .option("--intent <intent>", "auto|place|boundary|features|reverse|lookup", "auto")
-    .option("--source <source>", "auto|nominatim|overpass|hybrid|naturalearth", "auto")
+    .option("--source <source>", "auto|nominatim|overpass|hybrid|naturalearth|bkg", "auto")
+    .option("--layer <layer>", "VG250: sta|lan|rbz|krs|vwg|gem")
     .option("--geometry <mode>", "none|bbox|centroid|full", "full")
     .option("--simplify <n>", "Toleranz in Grad, oder auto", "auto")
     .option("--limit <n>", "max. Features", "200")
@@ -57,6 +59,7 @@ function toOptions(opts: Record<string, string | undefined>, query?: string): Fe
     osmId: opts.osmId ? (parseOsmId(opts.osmId) ?? opts.osmId) : undefined,
     scale: opts.scale as Scale,
     timeoutSec: Number(opts.timeout ?? 25),
+    layer: parseVg250Layer(opts.layer),
   };
 }
 
@@ -89,7 +92,7 @@ function runFetch(query: string | undefined, opts: Record<string, string | undef
   const cfg = getConfig();
   const options = toOptions(opts, query);
   const route = decideRoute(options);
-  if (route.source !== "naturalearth") requireUserAgent(cfg);
+  if (route.source !== "naturalearth" && route.source !== "bkg") requireUserAgent(cfg);
   return fetchGeo(cfg, options).then((r) => emit(r, opts.out));
 }
 

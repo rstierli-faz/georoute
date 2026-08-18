@@ -22,6 +22,7 @@ npm run geo -- snippet <datei>.geojson --id <name>
 ```
 
 - Länder (`Deutschland`, `DE`, `alle Länder`) → Natural Earth, kein User-Agent nötig.
+- DE-Verwaltung (`Hessen`, `alle Kreise in Bayern`, AGS) → BKG VG250, kein User-Agent nötig.
 - Orte/Bundesländer → Nominatim; `Museen in Mainz` → Hybrid.
 - stdout ist Kurzinfo; Geometrie nur in `-o`.
 - `.env` mit `GEO_USER_AGENT` liegt im Geo-Repo (nicht committen).
