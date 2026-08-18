@@ -14,7 +14,7 @@ import { parseVg250Layer } from "./geo/bkg.js";
 const program = new Command();
 program
   .name("geo")
-  .description("GeoJSON aus Nominatim, Overpass und Natural Earth; Dateien: inspect, clip, join, PMTiles")
+  .description("GeoJSON aus Nominatim, Overpass, Natural Earth und BKG; mit voll / for-map / max-zoom")
   .version("0.1.0");
 
 function parseBbox(raw: string | undefined): FetchOptions["bbox"] {
@@ -33,9 +33,9 @@ function commonOpts(cmd: Command): Command {
     .option("--source <source>", "auto|nominatim|overpass|hybrid|naturalearth|bkg", "auto")
     .option("--layer <layer>", "VG250: sta|lan|rbz|krs|vwg|gem")
     .option("--geometry <mode>", "none|bbox|centroid|full", "full")
-    .option("--simplify <n>", "Toleranz in Grad (0=aus), oder auto", "0")
-    .option("--max-zoom <n>", "MapLibre-maxZoom: vereinfacht für Karten (statt blindem auto)")
-    .option("--for-map", "Kurzform: --max-zoom 10")
+    .option("--simplify <n>", "Direkte Toleranz in Grad (0=aus); meist lieber --for-map oder --max-zoom", "0")
+    .option("--max-zoom <n>", "Für Karten vereinfachen, passend zu MapLibre maxZoom (z. B. 6, 8, 10, 12)")
+    .option("--for-map", "Kurzform für typische Karten: --max-zoom 10")
     .option("--limit <n>", "max. Features", "200")
     .option("--lang <code>", "Sprache", "de")
     .option("--bbox <west,south,east,north>", "Suchraum")
@@ -108,14 +108,14 @@ function runFetch(query: string | undefined, opts: Record<string, string | undef
 commonOpts(
   program
     .command("fetch")
-    .description("Hauptbefehl: Router wählt Quelle, schreibt GeoJSON")
+    .description("Hauptbefehl: Router wählt Quelle; default volle Geometrie, optional --for-map/--max-zoom")
     .argument("<query>", "Ort, Features, Koordinaten oder OSM-ID"),
 ).action((query: string, opts) => runFetch(query, opts));
 
 commonOpts(
   program
     .command("geocode")
-    .description("Nur Nominatim-Suche")
+    .description("Nominatim-Suche (Ort/Adresse → GeoJSON)")
     .argument("<query>"),
 ).action((query: string, opts) =>
   runFetch(query, { ...opts, intent: "place", source: "nominatim" }),
@@ -124,7 +124,7 @@ commonOpts(
 commonOpts(
   program
     .command("reverse")
-    .description("Koordinate → Adresse")
+    .description("Koordinaten → Adresse/Ort (Nominatim reverse)")
     .argument("<lat,lon>"),
 ).action((query: string, opts) =>
   runFetch(query, { ...opts, intent: "reverse", source: "nominatim" }),
@@ -142,7 +142,7 @@ commonOpts(
 commonOpts(
   program
     .command("features")
-    .description("Tags in einem Gebiet (Hybrid)")
+    .description("OSM-Features in einem Gebiet (Nominatim + Overpass hybrid)")
     .argument("<query>", "z. B. Museen in Mainz"),
 ).action((query: string, opts) =>
   runFetch(query, { ...opts, intent: "features" }),
@@ -151,7 +151,7 @@ commonOpts(
 commonOpts(
   program
     .command("overpass")
-    .description("Rohe Overpass-QL, Ausgabe GeoJSON")
+    .description("Eigene Overpass-QL → GeoJSON")
     .argument("<ql>"),
 ).action(async (ql: string, opts) => {
   const cfg = getConfig();
@@ -162,7 +162,7 @@ commonOpts(
 
 program
   .command("explain")
-  .description("Trockenlauf: welche Quelle, ohne Request")
+  .description("Trockenlauf: zeigt welche Quelle gewählt würde, ohne Request")
   .argument("<query>")
   .option("--intent <intent>", "auto", "auto")
   .option("--source <source>", "auto", "auto")

@@ -39,7 +39,18 @@ geo explain "Museen in Mainz"
 
 Stdout ist nur die Kurzinfo (Pfad, Anzahl, Quelle, Attribution). Die Geometrie steht in `-o` / `--out` — standardmäßig **voll** von der Quelle.
 
-**Geometrie-Qualität:** Ohne Option bekommst du die volle Quell-Geometrie (gut für Karten). Für kleinere Dateien: `--for-map` (vereinfacht auf `maxZoom 10`, **topologie-erhaltend** — keine Lücken zwischen Kreisen) oder `--max-zoom 6`. Bei sehr großen Flächen zeigt die Kurzinfo einen Hinweis.
+**Geometrie-Qualität:** Ohne Option bekommst du die volle Quell-Geometrie. Für kleinere Dateien: `--for-map` (Kurzform für `--max-zoom 10`, **topologie-erhaltend** bei Kreisen/Gemeinden) oder `--max-zoom N`.
+
+| Modus | Wann | Ergebnis |
+|---|---|---|
+| *(nichts)* | amtliche Qualität, Archiv, Weiterverarbeitung | volle Quell-Geometrie |
+| `--for-map` | normaler MapLibre-Workflow | vereinfacht für `maxZoom 10` |
+| `--max-zoom 6` | Europa- oder Übersichts-Karten | deutlich gröber |
+| `--max-zoom 8` | Bundesland-/Regionalkarten | mittel |
+| `--max-zoom 10` | Kreis-/Gemeindekarten | Standard |
+| `--max-zoom 12` | nahe Zooms | feiner |
+
+Faustregel: erst `--for-map` probieren. Nur bei sehr groben oder sehr feinen Karten auf `--max-zoom` wechseln.
 
 ## Dateien weiterverarbeiten
 
@@ -72,7 +83,7 @@ npm run geo -- attribution public/de.geojson
 | `50.11,8.68` | Nominatim reverse |
 | `R62422` | Nominatim lookup |
 
-`--source` und `--intent` überschreiben die Wahl. `--source bkg` erzwingt BKG, `--layer sta|lan|rbz|krs|vwg|gem` wählt die VG250-Ebene. `--geometry full|bbox|centroid|none`. Standard: volle Geometrie in `-o`. `--for-map` oder `--max-zoom N` vereinfacht für MapLibre. `--scale 110m|50m|10m` nur Natural Earth (`10m` wird einmal nach `.cache` geladen).
+`--source` und `--intent` überschreiben die Wahl. `--source bkg` erzwingt BKG, `--layer sta|lan|rbz|krs|vwg|gem` wählt die VG250-Ebene. `--geometry full|bbox|centroid|none`. Standard: volle Geometrie in `-o`. `--for-map` ist die bequeme Voreinstellung für Karten; `--max-zoom N` steuert die Auflösung explizit. `--simplify` ist der Low-Level-Schalter in Grad. `--scale 110m|50m|10m` gilt nur für Natural Earth (`10m` wird einmal nach `.cache` geladen).
 
 ## Policy
 

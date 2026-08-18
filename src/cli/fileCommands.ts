@@ -25,7 +25,7 @@ import {
 export function registerFileCommands(program: Command): void {
   program
     .command("inspect")
-    .description("Bbox, Punktzahl, Properties einer GeoJSON-Datei")
+    .description("Übersicht: Bbox, Punktzahl, Fläche, Properties einer GeoJSON-Datei")
     .argument("<file>")
     .action(async (file: string) => {
       const { fc, geo, path: p } = await readGeojsonFile(file);
@@ -36,7 +36,7 @@ export function registerFileCommands(program: Command): void {
 
   program
     .command("bbox")
-    .description("fitBounds-Array [west,south,east,north]")
+    .description("Gibt [west,south,east,north] für map.fitBounds() aus")
     .argument("<file>")
     .action(async (file: string) => {
       const { fc, path: p } = await readGeojsonFile(file);
@@ -65,10 +65,10 @@ export function registerFileCommands(program: Command): void {
 
   program
     .command("simplify")
-    .description("Geometrie auf MapLibre-maxZoom vereinfachen")
+    .description("Geometrie auf MapLibre-maxZoom vereinfachen (topologie-erhaltend bei Multi-Polygon)")
     .argument("<file>")
     .requiredOption("-o, --out <file>")
-    .option("--max-zoom <n>", "Ziel-maxZoom", "10")
+    .option("--max-zoom <n>", "Ziel-maxZoom: 6=Europa, 8=Region, 10=Standard, 12=nah", "10")
     .action(async (file: string, opts: { out: string; maxZoom: string }) => {
       const { fc, geo } = await readGeojsonFile(file);
       const z = Number(opts.maxZoom);
@@ -166,7 +166,7 @@ export function registerFileCommands(program: Command): void {
 
   program
     .command("pmtiles")
-    .description("GeoJSON → PMTiles (tippecanoe)")
+    .description("GeoJSON → PMTiles für MapLibre (braucht tippecanoe)")
     .argument("<file>")
     .requiredOption("-o, --out <file>")
     .option("--layer <name>", "source-layer / Layer-Name", "geo")
@@ -213,7 +213,7 @@ export function registerFileCommands(program: Command): void {
 
   program
     .command("snippet")
-    .description("MapLibre source + layer JSON")
+    .description("MapLibre source + layer JSON zum Einfügen in Svelte/JS")
     .argument("<file>")
     .option("--id <name>", "source/layer id", "geo")
     .option("--kind <kind>", "geojson|pmtiles", "geojson")
