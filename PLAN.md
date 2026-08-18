@@ -1,8 +1,8 @@
 # Geo MCP — Planung
 
-Stand: 2026-08-17  
+Stand: 2026-08-18  
 Repo: `geo_mcp_source`  
-Status: **Phase 1 CLI lauffähig** (Nominatim/Overpass/Natural Earth). MCP später.
+Status: **CLI lauffähig** — Fetch (Nominatim/Overpass/Natural Earth) plus Datei-Tools (inspect, clip, join, PMTiles). MCP später.
 
 Ziel dieses Dokuments: alle Infos, Entscheidungen und TODOs für einen MCP-Server, der Karten- und Geodaten als **GeoJSON** liefert. **Nominatim** und **Overpass** für Orte/OSM-Objekte; **Natural Earth** für Ländergrenzen. Der Server entscheidet intern, welche Quelle für die jeweilige Anfrage besser ist. Weitere APIs und Geo-Tools folgen in späteren Phasen.
 
@@ -255,21 +255,23 @@ Wenn Public-Overpass zum Problem wird: `GEO_OVERPASS_URL` auf eine **eigene Over
 
 Geofabrik-Bundesländer-Extracts (z. B. nur Hessen) sind leichter als ganz DE, falls doch lokal importiert wird.
 
-### 2.6 GeoJSON → PMTiles (geplant)
+### 2.6 GeoJSON → PMTiles (CLI)
 
 **Entscheidung:** Kanonisches Zwischenformat bleibt **GeoJSON**. PMTiles ist ein **abgeleitetes Artefakt** für MapLibre (eine Datei, HTTP-Range-Requests, kein Tileserver).
+
+CLI: `geo pmtiles in.geojson -o out.pmtiles --layer <name>` (tippecanoe, Default-Zoom 0–10, `--maxzoom g` für `-zg`).
 
 Typischer Ablauf:
 
 ```
-geo_fetch (output=file) → data.geojson
-geo_to_pmtiles            → data.pmtiles  (z. B. public/ oder dist/)
+geo fetch "…" -o data.geojson
+geo pmtiles data.geojson -o data.pmtiles --layer museums
 ```
 
 | Thema | Festlegung |
 |---|---|
 | Tool | **tippecanoe** ≥ 2.17, Output direkt `.pmtiles` (kein MBTiles-Umweg) |
-| Abhängigkeit | natives Binary (`brew install tippecanoe`), MCP ruft es auf |
+| Abhängigkeit | natives Binary (`brew install tippecanoe`), CLI ruft es auf |
 | Nicht | Planetiler (OSM-Planet/Basemap), GDAL-PMTiles als Default (schlechtere Overviews) |
 | Default-Zoom | `-zg` (auto) oder fest `0–10` — passt zu üblichen FAZ-Karten (`maxZoom` 10) |
 | Layer-Name | bewusst setzen (`source-layer` in MapLibre), z. B. `countries`, `museums` |
@@ -303,7 +305,7 @@ Wenige, klare Tools. Lieber intern intelligent als 20 Fast-identische Tools.
 | `geo_features` | „Typ/Tags in Gebiet“. Immer Hybrid/Overpass. |
 | `geo_overpass` | Power-User: rohe Overpass-QL, Output trotzdem nach GeoJSON konvertieren. |
 | `geo_explain` | Trockenlauf: welche API, welche Query, warum — ohne Request. |
-| `geo_to_pmtiles` | GeoJSON-Datei → `.pmtiles` (tippecanoe). Phase 2, nicht MVP. |
+| `geo_to_pmtiles` | GeoJSON-Datei → `.pmtiles`. CLI: `geo pmtiles` (tippecanoe). MCP später. |
 
 ### 3.2 `geo_fetch` — grobes Input-Schema
 
@@ -530,20 +532,20 @@ Geocode Earth (Pelias), MapTiler, Stadia, OpenCage, LocationIQ. Für den MCP nic
 
 Schon festgelegt oder im Backlog: Natural Earth, PMTiles, BKG/GISCO, Turf-Basics, Elevation, Isochronen. Darunter die Erweiterungen, die für **Viz/Journalismus** den größten Hebel haben.
 
-**Sehr nützlich (nach dem MVP):**
+**Sehr nützlich (nach dem MVP) — als CLI erledigt:**
 
-| Funktion | Warum |
+| Funktion | CLI |
 |---|---|
-| **Layer-Workspace** | Fetch-Ergebnis als `hessen` speichern, danach clip/simplify/pmtiles — Geometrie nicht durch den Chat schleifen |
-| **CSV/Zahlen joinen** | AGS / NUTS / ISO + Tabelle → Choropleth-GeoJSON. Der eigentliche Nachrichten-Karten-Job |
-| **Inspect** | Bbox, Punktzahl, Properties, CRS, Dateigröße einer GeoJSON — Agent sieht, was er hat |
-| **Simplify auf Ziel-Zoom** | „taugt für MapLibre maxZoom 6/10“ statt blindem Threshold |
-| **Label-Punkte / Centroid** | Symbol-Layer, nicht nur Flächen |
-| **Dissolve** | Gemeinden → Kreis, Features nach Property mergen |
-| **Clip / Mask** | auf Land, Bbox oder Whitelist (wie Europe-Whitelist im Wildfire-Projekt) |
-| **MapLibre-Snippet** | `source` + `layer` JSON inkl. `source-layer`, Bounds, Attribution — direkt in Svelte kleben |
-| **`fitBounds` / bbox** | `[west,south,east,north]` für `map.fitBounds`, analog `countryBounds.ts` |
-| **Attribution-Block** | OSM / Natural Earth / BKG-Text für Impressum, maschinell je nach Quellenmix |
+| **CSV/Zahlen joinen** | `geo join geo.json zahlen.csv --geo-key ISO_A3 --csv-key iso -o …` |
+| **Inspect** | `geo inspect datei.geojson` |
+| **Simplify auf Ziel-Zoom** | `geo simplify in.geojson -o out.geojson --max-zoom 6` |
+| **Label-Punkte / Centroid** | `geo centroid in.geojson -o labels.geojson` |
+| **Dissolve** | `geo dissolve in.geojson --by AGS -o out.geojson` |
+| **Clip / Mask** | `geo clip in.geojson --bbox w,s,e,n -o …` bzw. `--mask mask.geojson` |
+| **MapLibre-Snippet** | `geo snippet in.geojson --id countries` (`--kind pmtiles`) |
+| **`fitBounds` / bbox** | `geo bbox datei.geojson` |
+| **Attribution-Block** | `geo attribution datei.geojson` oder `--osm` / `--naturalearth` / `--bkg` |
+| **PMTiles** | `geo pmtiles in.geojson -o out.pmtiles --layer name` |
 
 **Nützlich, zweite Reihe:**
 
@@ -596,7 +598,7 @@ Regel: lieber **wenige Tools, die Dateien im Workspace verarbeiten**, als noch e
 - [ ] Sprache der Tool-Descriptions: EN (MCP-üblich fürs Modell) + DE in README?
 - [ ] Package-Name / MCP-Server-Name: `geo-mcp`?
 - [x] Ländergrenzen: **Natural Earth** (admin_0_countries, Default 50m)
-- [x] PMTiles-Export aus GeoJSON (tippecanoe), nach dem GeoJSON-Pfad
+- [x] PMTiles-Export aus GeoJSON (tippecanoe), CLI `geo pmtiles`
 - [x] Form: **CLI+Library zuerst**, MCP nur als Adapter (siehe 1.4)
 
 Empfehlung, falls nichts Gegenteiliges kommt:
@@ -651,9 +653,10 @@ Empfehlung, falls nichts Gegenteiliges kommt:
 - [ ] geoBoundaries ADM1+ global
 - [ ] OpenRouteService (HeiGIT) für Isochronen — nur mit Key
 - [ ] Open-Meteo Elevation
-- [ ] Turf Buffer / Intersect / Area
-- [ ] `geo_to_pmtiles`: tippecanoe wrappen (layer, zoom, Output-Pfad), GeoJSON bleibt Pflicht-Zwischenformat
-- [ ] GeoJSON in Zielpfad des aktuellen Viz-Projekts schreiben
+- [x] Datei-Tools: inspect, bbox, centroid, simplify, clip, dissolve, join, attribution, snippet
+- [x] `geo pmtiles`: tippecanoe wrappen (layer, zoom, Output-Pfad), GeoJSON bleibt Pflicht-Zwischenformat
+- [x] GeoJSON in Zielpfad schreiben (`-o` / `--out`)
+- [ ] Turf Buffer (Intersect/Clip/Area/Dissolve sind da)
 - [ ] Resources + Prompts
 - [ ] Streamable HTTP
 
@@ -661,4 +664,4 @@ Empfehlung, falls nichts Gegenteiliges kommt:
 
 ## 9. Nächster konkreter Schritt
 
-Phase 1 ist nutzbar: `.env` setzen, dann `npm run geo -- fetch "Hessen" -o out.geojson` gegen Nominatim. Danach PMTiles oder BKG, nicht noch eine Live-API.
+Fetch und Datei-Tools sind nutzbar (`inspect` / `pmtiles` / `join` / `snippet`). Nächster Schritt: **BKG VG250** (DE-Länder/Kreise/Gemeinden, WFS, CRS), nicht noch eine Live-API.

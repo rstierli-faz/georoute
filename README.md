@@ -32,7 +32,24 @@ geo lookup R62422 --out /tmp/hessen.geojson
 geo explain "Museen in Mainz"
 ```
 
-Stdout ist nur die Kurzinfo (Pfad, Anzahl, Quelle, Attribution). Die Geometrie steht in `--out`.
+Stdout ist nur die Kurzinfo (Pfad, Anzahl, Quelle, Attribution). Die Geometrie steht in `-o` / `--out`.
+
+## Dateien weiterverarbeiten
+
+```bash
+npm run geo -- inspect public/de.geojson
+npm run geo -- bbox public/de.geojson
+npm run geo -- centroid public/de.geojson -o public/de-label.geojson
+npm run geo -- simplify public/de.geojson -o public/de-z6.geojson --max-zoom 6
+npm run geo -- clip public/de.geojson --bbox 5,47,11,52 -o public/de-west.geojson
+npm run geo -- dissolve kreise.geojson --by AGS -o land.geojson
+npm run geo -- join laender.geojson zahlen.csv --geo-key ISO_A3 --csv-key iso -o choropleth.geojson
+npm run geo -- pmtiles public/de.geojson -o public/de.pmtiles --layer countries
+npm run geo -- snippet public/de.geojson --id countries
+npm run geo -- attribution public/de.geojson
+```
+
+`pmtiles` braucht [tippecanoe](https://github.com/felt/tippecanoe) (`brew install tippecanoe`).
 
 ## Router
 

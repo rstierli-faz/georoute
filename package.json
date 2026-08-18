@@ -21,11 +21,19 @@
     "data:ne": "tsx scripts/pull-naturalearth.ts"
   },
   "dependencies": {
+    "@turf/area": "^7.4.0",
     "@turf/bbox": "^7.2.0",
+    "@turf/bbox-clip": "^7.4.0",
     "@turf/bbox-polygon": "^7.2.0",
+    "@turf/boolean-intersects": "^7.4.0",
+    "@turf/boolean-point-in-polygon": "^7.4.0",
     "@turf/centroid": "^7.2.0",
+    "@turf/dissolve": "^7.4.0",
+    "@turf/flatten": "^7.4.0",
     "@turf/helpers": "^7.2.0",
+    "@turf/intersect": "^7.4.0",
     "@turf/simplify": "^7.2.0",
+    "@turf/union": "^7.4.0",
     "commander": "^14.0.0",
     "dotenv": "^17.2.0",
     "osmtogeojson": "3.0.0-beta.5"

@@ -7,10 +7,14 @@ import { explain, fetchGeo, runOverpass } from "./fetch.js";
 import { decideRoute } from "./router/decide.js";
 import { parseOsmId } from "./router/intents.js";
 import { parseTagString } from "./router/tagMap.js";
+import { registerFileCommands } from "./cli/fileCommands.js";
 import type { FetchOptions, GeometryMode, Intent, Scale, Source } from "./types.js";
 
 const program = new Command();
-program.name("geo").description("GeoJSON aus Nominatim, Overpass und Natural Earth").version("0.1.0");
+program
+  .name("geo")
+  .description("GeoJSON aus Nominatim, Overpass und Natural Earth; Dateien: inspect, clip, join, PMTiles")
+  .version("0.1.0");
 
 function parseBbox(raw: string | undefined): FetchOptions["bbox"] {
   if (!raw) return undefined;
@@ -157,6 +161,8 @@ program
     const result = explain(toOptions(opts, query));
     process.stdout.write(`${JSON.stringify(result.geo, null, 2)}\n`);
   });
+
+registerFileCommands(program);
 
 program.parseAsync(process.argv).catch((err) => {
   console.error(err instanceof Error ? err.message : err);

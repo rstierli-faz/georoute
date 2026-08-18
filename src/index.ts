@@ -1,5 +1,10 @@
 export { getConfig, loadEnv, requireUserAgent } from "./config.js";
 export { fetchGeo, explain, runOverpass } from "./fetch.js";
+export { inspectCollection, attributionBlock } from "./geo/inspect.js";
+export { buildPmtiles } from "./geo/pmtiles.js";
+export { maplibreSnippet } from "./geo/snippet.js";
+export { centroidsOf, simplifyForZoom, clipToBbox, clipToMask, dissolveBy } from "./geo/transform.js";
+export { joinCsvToGeojson } from "./geo/join.js";
 export { decideRoute } from "./router/decide.js";
 export { lookupTag, parseTagString } from "./router/tagMap.js";
 export type {

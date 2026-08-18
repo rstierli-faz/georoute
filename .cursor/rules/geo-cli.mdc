@@ -1,0 +1,28 @@
+---
+description: Geo-CLI für Karten-GeoJSON und PMTiles in diesem Repo
+alwaysApply: true
+---
+
+# Geo CLI
+
+Karten- und Geodaten in diesem Projekt **nicht** per `curl` an Nominatim oder Overpass holen.
+
+Aus dem Repo-Root:
+
+```bash
+npm run geo -- explain "<query>"
+npm run geo -- fetch "<query>" -o <pfad>.geojson
+npm run geo -- inspect <datei>.geojson
+npm run geo -- bbox <datei>.geojson
+npm run geo -- simplify <datei>.geojson -o <out>.geojson --max-zoom 6
+npm run geo -- clip <datei>.geojson --bbox w,s,e,n -o <out>.geojson
+npm run geo -- join <geo>.geojson <csv> --geo-key ISO_A3 --csv-key iso -o <out>.geojson
+npm run geo -- pmtiles <datei>.geojson -o <datei>.pmtiles --layer <name>
+npm run geo -- snippet <datei>.geojson --id <name>
+```
+
+- Länder (`Deutschland`, `DE`, `alle Länder`) → Natural Earth, kein User-Agent nötig.
+- Orte/Bundesländer → Nominatim; `Museen in Mainz` → Hybrid.
+- stdout ist Kurzinfo; Geometrie nur in `-o`.
+- `.env` mit `GEO_USER_AGENT` liegt im Geo-Repo (nicht committen).
+- `data/` ist gitignored; bei Bedarf `npm run data:ne`.
