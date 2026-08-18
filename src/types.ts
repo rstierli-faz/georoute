@@ -1,6 +1,6 @@
 import type { Feature as GjFeature, FeatureCollection, Geometry } from "geojson";
 
-export type Source = "auto" | "nominatim" | "overpass" | "hybrid" | "naturalearth" | "bkg";
+export type Source = "auto" | "nominatim" | "overpass" | "hybrid" | "naturalearth" | "bkg" | "import";
 export type Intent = "auto" | "place" | "boundary" | "features" | "reverse" | "lookup";
 export type GeometryMode = "none" | "bbox" | "centroid" | "full";
 export type Scale = "auto" | "110m" | "50m" | "10m";
@@ -47,6 +47,17 @@ export type FetchOptions = {
   maxZoom?: number;
   /** -o gesetzt: volle Geometrie, auto-simplify aus */
   fileOutput?: boolean;
+};
+
+export type ImportOptions = {
+  spec: string;
+  attribution?: string;
+  geometry?: GeometryMode;
+  simplify?: number | "auto";
+  maxZoom?: number;
+  fileOutput?: boolean;
+  limit?: number;
+  noCache?: boolean;
 };
 
 export type RouteDecision = {

@@ -1,9 +1,22 @@
 # geo
 
 CLI und Library: GeoJSON aus **Nominatim**, **Overpass**, **Natural Earth** und **BKG VG250** (amtliche DE-Verwaltung).  
-Ländergrenzen kommen aus Natural Earth (offline). DE-Bundesländer, Kreise und Gemeinden aus BKG WFS. OSM-Orte und Features über die Public APIs.
+Ländergrenzen kommen aus Natural Earth (offline). DE-Bundesländer, Kreise und Gemeinden aus BKG WFS. Wahlkreise und andere fremde Quellen per `geo import`. OSM-Orte und Features über die Public APIs.
 
 Kein MCP in Phase 1 — Commands im Terminal oder durch den Cursor-Agenten.
+
+## Befehle
+
+| Befehl | Zweck |
+|---|---|
+| `fetch` | Router: Länder, DE-Verwaltung, OSM-Orte/Features |
+| `import` | GeoJSON/Shapefile von URL oder lokalem Pfad (Wahlkreise, GovData, …) |
+| `explain` | Trockenlauf: welche Quelle gewählt würde |
+| `geocode`, `reverse`, `lookup`, `features`, `overpass` | Spezialfälle von `fetch` |
+| `inspect`, `bbox`, `centroid`, `simplify`, `clip`, `dissolve`, `join` | GeoJSON weiterverarbeiten |
+| `pmtiles`, `snippet`, `attribution` | Karte / Impressum |
+
+`geo --help`, `geo fetch --help`, `geo import --help` für Details und Beispiele.
 
 ## Setup
 
@@ -22,21 +35,24 @@ npm run geo -- explain "Deutschland"
 npm run geo -- fetch "Deutschland" -o /tmp/de.geojson
 ```
 
-Nach `npm link` oder `npm run build` + `npx geo` aus einem Viz-Projekt:
+Typische Aufrufe (lokal: `npm run geo -- …`, global: `geo …`):
 
 ```bash
-geo fetch "Deutschland" --out public/de.geojson
-geo fetch "Hessen" --out src/lib/data/hessen.geojson
-geo fetch "Mainz" --intent boundary --out src/lib/data/mainz.geojson
-geo fetch "alle Kreise in Rheinland-Pfalz" --out public/rlp-kreise.geojson
-geo fetch "alle Kreise in Rheinland-Pfalz" --for-map -o public/rlp-kreise.geojson
-geo fetch "Hessen" --max-zoom 6 -o public/hessen.geojson
+# fetch — Router
+geo fetch "Deutschland" -o public/de.geojson
+geo fetch "alle Kreise in Hessen" --for-map -o public/he-kreise.geojson
 geo fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
+geo fetch "Museen in Mainz" -o public/museums.geojson
+geo explain "alle Kreise in Bayern"
+
+# import — Wahlkreise & fremde Quellen (kein Router)
+geo import "https://www.bundeswahlleiterin.de/dam/jcr/556bec9c-be80-4818-a368-fe6596f15f08/btw25_geometrie_wahlkreise_shp_geo.zip" \
+  --for-map -o public/btw-wk.geojson \
+  --attribution "© Die Bundeswahlleiterin, Statistisches Bundesamt, Wiesbaden — Wahlkreiskarte BTW 2025; Geoinformationen © Geobasis-DE / BKG, dl-de/by-2-0"
+
+# Spezialfälle
 geo lookup R123924 --max-zoom 6 -o public/rhein6.geojson
-geo fetch "Museen in Mainz" --out src/lib/data/museums.geojson
-geo reverse "50.11,8.68" --out /tmp/rev.geojson
-geo lookup R62422 --out /tmp/hessen.geojson
-geo explain "Museen in Mainz"
+geo reverse "50.11,8.68" -o /tmp/rev.geojson
 ```
 
 Stdout ist nur die Kurzinfo (Pfad, Anzahl, Quelle, Attribution). Die Geometrie steht in `-o` / `--out` — standardmäßig **voll** von der Quelle.
@@ -80,6 +96,30 @@ npm run geo -- clip /tmp/rhein.geojson --bbox 5.8,47.2,15.1,55.1 -o public/rhein
 
 Suchbegriffe müssen in Nominatim existieren (`Rhein` ja, `Rheinverlauf` nein → 0 Features). `--max-zoom` vereinfacht beim Fetch; alternativ volle Geometrie holen und danach `geo simplify … --max-zoom N`. Nominatim braucht `GEO_USER_AGENT` in `.env`.
 
+### Wahlkreise und andere Quellen (`import`)
+
+Kein Router-Eintrag nötig: URL oder lokale Datei angeben. Unterstützt `.geojson`, `.json`, `.zip` (Shapefile), `.shp` (+ `.dbf`). Remote-Imports werden unter `.cache/geo/` gecacht.
+
+```bash
+# BTW 2025 — alle 299 Wahlkreise (Shapefile-ZIP der Bundeswahlleiterin)
+npm run geo -- import \
+  "https://www.bundeswahlleiterin.de/dam/jcr/556bec9c-be80-4818-a368-fe6596f15f08/btw25_geometrie_wahlkreise_shp_geo.zip" \
+  --for-map -o public/btw-wk.geojson \
+  --attribution "© Die Bundeswahlleiterin, Statistisches Bundesamt, Wiesbaden — Wahlkreiskarte BTW 2025; Geoinformationen © Geobasis-DE / BKG, dl-de/by-2-0"
+
+# Ergebnisse joinen (CSV-Spalte z. B. wkr_nr)
+npm run geo -- join public/btw-wk.geojson ergebnisse.csv --geo-key WKR_NR --csv-key wkr_nr -o public/choropleth.geojson
+
+# GeoJSON von GovData / Landesportal (Landtagswahlkreise)
+npm run geo -- import "https://…/landtagswahlkreise.geojson" -o public/ltw.geojson --for-map \
+  --attribution "© Landeswahlleiter, dl-de/by-2-0"
+
+# bereits heruntergeladen
+npm run geo -- import ./data/wahlkreise.zip --for-map -o public/wk.geojson --attribution "…"
+```
+
+Properties bleiben wie in der Quelle (BTW: `WKR_NR`, `WKR_NAME`, `LAND_NR`, `LAND_NAME`). Für Filter nach Bundesland oder einzelnem WK: volle Datei importieren, dann in der App filtern oder mit `geo clip`/`join` weiterarbeiten. `--attribution` ist empfohlen (Warnung wenn fehlend). Für Join `--geo-key` aus `geo inspect` ablesen.
+
 ## Dateien weiterverarbeiten
 
 ```bash
@@ -103,6 +143,7 @@ npm run geo -- attribution public/de.geojson
 |---|---|
 | `Deutschland`, `DE`, `alle Länder` | Natural Earth |
 | `Hessen`, `Bayern`, `alle Kreise in …` | BKG VG250 (Bundesländer, Kreise) |
+| Wahlkreise (BTW, Landtag, …) | **`geo import`** — kein `fetch`-Router |
 | `alle Gemeinden in Hessen` | BKG VG250 (Gemeinden) |
 | `07315000` (AGS) | BKG VG250 (Gemeinde/Kreis/Land je Länge) |
 | `Mainz` mit `--intent boundary` | BKG VG250 (Gemeinde, Fallback Kreis) |
@@ -112,11 +153,11 @@ npm run geo -- attribution public/de.geojson
 | `50.11,8.68` | Nominatim reverse |
 | `R62422`, `R123924` (Rhein) | Nominatim lookup |
 
-`--source` und `--intent` überschreiben die Wahl. `--source nominatim` erzwingt OSM/Nominatim (z. B. Flüsse statt BKG-Grenzen). `--source bkg` erzwingt BKG, `--layer sta|lan|rbz|krs|vwg|gem` wählt die VG250-Ebene. `--geometry full|bbox|centroid|none`. Standard: volle Geometrie in `-o`. `--for-map` ist die bequeme Voreinstellung für Karten; `--max-zoom N` steuert die Auflösung explizit (6=Europa, 8=Region, 10=Standard, 12=nah). `--simplify` ist der Low-Level-Schalter in Grad. `--scale 110m|50m|10m` gilt nur für Natural Earth (`10m` wird einmal nach `.cache` geladen).
+`--source` und `--intent` überschreiben die Wahl. `--source nominatim` erzwingt OSM/Nominatim (z. B. Flüsse statt BKG-Grenzen). `--source bkg` erzwingt BKG. `--layer sta|lan|rbz|krs|vwg|gem` wählt die VG250-Ebene. `--geometry full|bbox|centroid|none`. Standard: volle Geometrie in `-o`. `--for-map` ist die bequeme Voreinstellung für Karten; `--max-zoom N` steuert die Auflösung explizit (6=Europa, 8=Region, 10=Standard, 12=nah). `--simplify` ist der Low-Level-Schalter in Grad. `--scale 110m|50m|10m` gilt nur für Natural Earth (`10m` wird einmal nach `.cache` geladen).
 
 ## Policy
 
-Nominatim: max. 1 Request/s, gültiger User-Agent, Cache an. Overpass: Queries immer auf ein Gebiet begrenzen. OSM-Daten: ODbL. Natural Earth: Public Domain. BKG VG250: `© GeoBasis-DE / BKG, dl-de/by-2-0` (Jedermann, kein Auth nötig).
+Nominatim: max. 1 Request/s, gültiger User-Agent, Cache an. Overpass: Queries immer auf ein Gebiet begrenzen. OSM-Daten: ODbL. Natural Earth: Public Domain. BKG VG250: `© GeoBasis-DE / BKG, dl-de/by-2-0`. Importierte Quellen (z. B. Bundeswahlleiterin): dl-de/by-2-0 — `--attribution` setzen.
 
 ## Library
 

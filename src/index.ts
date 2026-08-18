@@ -1,5 +1,5 @@
 export { getConfig, loadEnv, requireUserAgent } from "./config.js";
-export { fetchGeo, explain, runOverpass } from "./fetch.js";
+export { fetchGeo, explain, runOverpass, importGeo } from "./fetch.js";
 export { inspectCollection, attributionBlock } from "./geo/inspect.js";
 export { buildPmtiles } from "./geo/pmtiles.js";
 export { maplibreSnippet } from "./geo/snippet.js";
@@ -11,6 +11,7 @@ export type {
   FetchOptions,
   GeoResult,
   GeoMeta,
+  ImportOptions,
   Intent,
   Source,
   GeometryMode,

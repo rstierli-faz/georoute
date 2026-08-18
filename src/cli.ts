@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Command } from "commander";
 import { getConfig, requireUserAgent } from "./config.js";
-import { explain, fetchGeo, runOverpass } from "./fetch.js";
+import { explain, fetchGeo, importGeo, runOverpass } from "./fetch.js";
 import { decideRoute } from "./router/decide.js";
 import { parseOsmId } from "./router/intents.js";
 import { parseTagString } from "./router/tagMap.js";
@@ -11,11 +11,37 @@ import { registerFileCommands } from "./cli/fileCommands.js";
 import type { FetchOptions, GeometryMode, Intent, Scale, Source } from "./types.js";
 import { parseVg250Layer } from "./geo/bkg.js";
 
+const BTW25_SHP_URL =
+  "https://www.bundeswahlleiterin.de/dam/jcr/556bec9c-be80-4818-a368-fe6596f15f08/btw25_geometrie_wahlkreise_shp_geo.zip";
+const BTW25_ATTRIBUTION =
+  "© Die Bundeswahlleiterin, Statistisches Bundesamt, Wiesbaden — Wahlkreiskarte BTW 2025; Geoinformationen © Geobasis-DE / BKG, dl-de/by-2-0";
+
 const program = new Command();
 program
   .name("geo")
-  .description("GeoJSON aus Nominatim, Overpass, Natural Earth und BKG; mit voll / for-map / max-zoom")
-  .version("0.1.0");
+  .description(
+    "GeoJSON aus Nominatim, Overpass, Natural Earth, BKG (fetch) oder URL/Shapefile (import)",
+  )
+  .version("0.1.0")
+  .addHelpText(
+    "after",
+    `
+Quellen:
+  fetch     Router — Länder (Natural Earth), DE-Verwaltung (BKG), OSM (Nominatim/Overpass)
+  import    Wahlkreise, Landtagsdaten, beliebige .geojson / .zip / .shp (mit --attribution)
+  explain   Trockenlauf: welche Quelle der Router wählen würde
+
+Weiterverarbeitung: inspect, bbox, centroid, simplify, clip, dissolve, join, pmtiles, snippet
+
+Beispiele:
+  geo fetch "Hessen" --for-map -o public/hessen.geojson
+  geo fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
+  geo import "${BTW25_SHP_URL}" --for-map -o public/btw-wk.geojson \\
+    --attribution "${BTW25_ATTRIBUTION}"
+  geo explain "alle Kreise in Bayern"
+
+Stdout: Kurzinfo (Pfad, Quelle, Attribution). Geometrie nur mit -o. Siehe README.`,
+  );
 
 function parseBbox(raw: string | undefined): FetchOptions["bbox"] {
   if (!raw) return undefined;
@@ -32,7 +58,7 @@ function commonOpts(cmd: Command): Command {
     .option("--intent <intent>", "auto|place|boundary|features|reverse|lookup", "auto")
     .option(
       "--source <source>",
-      "auto|nominatim|overpass|hybrid|naturalearth|bkg; nominatim z. B. für Flüsse/OSM-Features statt BKG/NE",
+      "auto|nominatim|overpass|hybrid|naturalearth|bkg",
       "auto",
     )
     .option("--layer <layer>", "VG250: sta|lan|rbz|krs|vwg|gem")
@@ -108,7 +134,9 @@ function runFetch(query: string | undefined, opts: Record<string, string | undef
   const cfg = getConfig();
   const options = toOptions(opts, query);
   const route = decideRoute(options);
-  if (route.source !== "naturalearth" && route.source !== "bkg") requireUserAgent(cfg);
+  if (route.source !== "naturalearth" && route.source !== "bkg") {
+    requireUserAgent(cfg);
+  }
   return fetchGeo(cfg, options).then((r) => emit(r, opts.out));
 }
 
@@ -120,13 +148,20 @@ commonOpts(
     .addHelpText(
       "after",
       `
-Beispiele:
-  geo fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
-  geo fetch "Hessen" --max-zoom 6 -o public/hessen.geojson
-  geo lookup R123924 --max-zoom 6 -o public/rhein6.geojson
+Router (auto):
+  Deutschland, DE, alle Länder          → Natural Earth
+  Hessen, alle Kreise in …, AGS         → BKG VG250
+  Mainz, Museen in Mainz, R123924       → Nominatim / Overpass
+  Wahlkreise                            → geo import (kein fetch-Router)
 
-OSM-Features (Flüsse, Orte): --source nominatim. Ziel-Zoom: --max-zoom 6|8|10|12 oder --for-map.
-Suchbegriffe müssen in Nominatim existieren (z. B. "Rhein", nicht "Rheinverlauf").`,
+Beispiele:
+  geo fetch "Deutschland" -o public/de.geojson
+  geo fetch "alle Kreise in Hessen" --for-map -o public/he-kreise.geojson
+  geo fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
+  geo fetch "Museen in Mainz" -o public/museums.geojson
+
+Flüsse/Orte: --source nominatim. Karten: --for-map oder --max-zoom 6|8|10|12.
+Natural Earth / BKG brauchen keinen GEO_USER_AGENT; OSM schon.`,
     ),
 ).action((query: string, opts) => runFetch(query, opts));
 
@@ -190,6 +225,48 @@ program
   .action((query: string, opts) => {
     const result = explain(toOptions(opts, query));
     process.stdout.write(`${JSON.stringify(result.geo, null, 2)}\n`);
+  });
+
+program
+  .command("import")
+  .description("GeoJSON oder Shapefile-ZIP von URL oder lokalem Pfad importieren")
+  .argument("<url-or-path>", "https://… oder Pfad zu .geojson / .zip / .shp")
+  .option("-o, --out <file>", "GeoJSON-Ausgabe (sonst nur Kurzinfo)")
+  .option("--attribution <text>", "Quellenvermerk (empfohlen, z. B. dl-de/by-2-0)")
+  .option("--geometry <mode>", "none|bbox|centroid|full", "full")
+  .option("--max-zoom <n>", "Für Karten vereinfachen: 6=Europa, 8=Region, 10=Standard, 12=nah")
+  .option("--for-map", "Kurzform für --max-zoom 10")
+  .option("--limit <n>", "max. Features")
+  .option("--no-cache", "Remote-Import ohne Cache")
+  .addHelpText(
+    "after",
+    `
+Für BTW-, Landtagswahlkreise und andere fremde Quellen — kein Router, URL oder Pfad angeben.
+Remote-Imports werden unter .cache/geo/ gecacht. --attribution empfohlen (Warnung wenn fehlend).
+
+Beispiele:
+  geo import "${BTW25_SHP_URL}" \\
+    --for-map -o public/btw-wk.geojson --attribution "${BTW25_ATTRIBUTION}"
+  geo import "https://…/landtagswahlkreise.geojson" -o public/ltw.geojson --for-map \\
+    --attribution "© Landeswahlleiter, dl-de/by-2-0"
+  geo import ./data/wahlkreise.zip --for-map -o public/wk.geojson --attribution "…"
+
+Formate: .geojson, .json, .zip (Shapefile), .shp (+ .dbf). Join-Keys: geo inspect.`,
+  )
+  .action(async (spec: string, opts: Record<string, string | undefined>) => {
+    const cfg = getConfig();
+    const maxZoomRaw = opts.forMap ? "10" : opts.maxZoom;
+    const maxZoom = maxZoomRaw ? Number(maxZoomRaw) : undefined;
+    const result = await importGeo(cfg, {
+      spec,
+      attribution: opts.attribution,
+      geometry: (opts.geometry as GeometryMode) ?? "full",
+      maxZoom: maxZoom != null && Number.isFinite(maxZoom) ? maxZoom : undefined,
+      fileOutput: Boolean(opts.out),
+      limit: opts.limit ? Number(opts.limit) : undefined,
+      noCache: Boolean(opts.noCache),
+    });
+    await emit(result, opts.out);
   });
 
 registerFileCommands(program);

@@ -12,6 +12,8 @@ Aus dem Repo-Root:
 ```bash
 npm run geo -- explain "<query>"
 npm run geo -- fetch "<query>" -o <pfad>.geojson
+npm run geo -- fetch "<query>" --source nominatim --max-zoom 6 -o <pfad>.geojson
+npm run geo -- import "<url-oder-pfad>" -o <pfad>.geojson --for-map --attribution "…"
 npm run geo -- inspect <datei>.geojson
 npm run geo -- bbox <datei>.geojson
 npm run geo -- simplify <datei>.geojson -o <out>.geojson --max-zoom 6
@@ -23,6 +25,7 @@ npm run geo -- snippet <datei>.geojson --id <name>
 
 - Länder (`Deutschland`, `DE`, `alle Länder`) → Natural Earth, kein User-Agent nötig.
 - DE-Verwaltung (`Hessen`, `alle Kreise in Bayern`, AGS) → BKG VG250, kein User-Agent nötig.
+- BTW-/Landtagswahlkreise / beliebige URLs → `geo import "<url>" -o … --attribution "…"` (GeoJSON, ZIP-Shapefile).
 - Orte/Bundesländer → Nominatim; `Museen in Mainz` → Hybrid.
 - stdout ist Kurzinfo; Geometrie nur in `-o`.
 - `.env` mit `GEO_USER_AGENT` liegt im Geo-Repo (nicht committen).

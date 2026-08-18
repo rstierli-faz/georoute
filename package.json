@@ -36,7 +36,9 @@
     "@turf/union": "^7.4.0",
     "commander": "^14.0.0",
     "dotenv": "^17.2.0",
+    "fflate": "^0.8.3",
     "osmtogeojson": "3.0.0-beta.5",
+    "shapefile": "^0.6.6",
     "topojson-client": "^3.1.0",
     "topojson-server": "^3.0.1"
   },

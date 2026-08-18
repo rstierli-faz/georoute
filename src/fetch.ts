@@ -3,6 +3,7 @@ import type { GeoConfig } from "./config.js";
 import { nominatimLookup, nominatimReverse, nominatimSearch } from "./clients/nominatim.js";
 import { buildFeatureQl, buildLookupQl, overpassAreaId, overpassQuery } from "./clients/overpass.js";
 import { osmJsonToGeojson } from "./geo/osmtogeojson.js";
+import { loadImport } from "./clients/import.js";
 import { buildWfsUrl, wfsGetFeature } from "./clients/bkg.js";
 import { bkgAttribution, type BkgAdminRequest } from "./geo/bkg.js";
 import { loadCountries, matchCountries, NE_ATTRIBUTION } from "./geo/naturalearth.js";
@@ -17,7 +18,7 @@ import { simplifyCollection } from "./geo/topologySimplify.js";
 import { simplifyForZoom } from "./geo/transform.js";
 import { decideRoute, pickScale } from "./router/decide.js";
 import { lookupTag } from "./router/tagMap.js";
-import type { FetchOptions, GeoResult, OsmTag } from "./types.js";
+import type { FetchOptions, GeoResult, ImportOptions, OsmTag } from "./types.js";
 
 const OSM_ATTR = "Data © OpenStreetMap contributors, ODbL 1.0. https://osm.org/copyright";
 
@@ -345,5 +346,34 @@ export async function runOverpass(cfg: GeoConfig, ql: string, opts: FetchOptions
     queries: [ql],
     attribution: OSM_ATTR,
     warnings: [],
+  });
+}
+
+export async function importGeo(
+  cfg: GeoConfig,
+  opts: ImportOptions,
+): Promise<GeoResult> {
+  const { fc, format, queries, warnings, fromCache } = await loadImport(
+    cfg,
+    opts.spec,
+    opts.noCache,
+  );
+  if (fromCache) warnings.push("Quelldaten aus Cache (.cache/geo/)");
+  if (!opts.attribution?.trim()) {
+    warnings.push("Keine --attribution gesetzt (für fremde Quellen empfohlen, z. B. dl-de/by-2-0)");
+  }
+  const fetchOpts: FetchOptions = {
+    geometry: opts.geometry ?? "full",
+    simplify: opts.simplify ?? 0,
+    maxZoom: opts.maxZoom,
+    fileOutput: opts.fileOutput,
+    limit: opts.limit ?? 50_000,
+  };
+  return finish(fc, fetchOpts, {
+    source: "import",
+    reason: `import (${format})`,
+    queries,
+    attribution: opts.attribution?.trim() || "Quelle: siehe --attribution",
+    warnings,
   });
 }

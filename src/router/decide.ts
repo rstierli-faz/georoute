@@ -12,7 +12,6 @@ import {
   parseVg250Layer,
   resolveBoundaryAdmin,
 } from "../geo/bkg.js";
-
 export function decideRoute(opts: FetchOptions): RouteDecision {
   const query = (opts.query ?? "").trim();
   const forced = opts.source && opts.source !== "auto" ? opts.source : undefined;
