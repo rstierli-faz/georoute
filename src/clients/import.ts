@@ -17,8 +17,12 @@ export type LoadedImport = {
   fromCache: boolean;
 };
 
+function normalizeImportSpec(spec: string): string {
+  return spec.trim();
+}
+
 function isRemote(spec: string): boolean {
-  return /^https?:\/\//i.test(spec);
+  return /^https?:\/\//i.test(normalizeImportSpec(spec));
 }
 
 export function detectImportFormat(
@@ -26,7 +30,8 @@ export function detectImportFormat(
   contentType: string | null,
   buffer?: Buffer,
 ): ImportFormat {
-  const lower = spec.split("?")[0]!.toLowerCase();
+  const normalized = normalizeImportSpec(spec);
+  const lower = normalized.split("?")[0]!.toLowerCase();
   if (lower.endsWith(".geojson") || lower.endsWith(".json")) return "geojson";
   if (lower.endsWith(".zip")) return "shapefile-zip";
   if (lower.endsWith(".shp")) return "shapefile";
@@ -42,7 +47,7 @@ export function detectImportFormat(
   }
 
   throw new Error(
-    `Unbekanntes Format für „${spec}“. Unterstützt: .geojson, .json, .zip (Shapefile), .shp (+ .dbf).`,
+    `Unbekanntes Format für „${normalized}“. Unterstützt: .geojson, .json, .zip (Shapefile), .shp (+ .dbf).`,
   );
 }
 
@@ -101,16 +106,17 @@ export async function loadImport(
   spec: string,
   noCache = false,
 ): Promise<LoadedImport> {
+  const normalized = normalizeImportSpec(spec);
   const warnings: string[] = [];
-  const queries = [spec];
+  const queries = [normalized];
 
-  if (!isRemote(spec)) {
-    const format = detectImportFormat(spec, null);
-    const fc = await loadLocal(spec, format);
+  if (!isRemote(normalized)) {
+    const format = detectImportFormat(normalized, null);
+    const fc = await loadLocal(normalized, format);
     return { fc, format, queries, warnings, fromCache: false };
   }
 
-  const cacheParts = ["import", spec];
+  const cacheParts = ["import", normalized];
   if (!noCache) {
     const cached = await cacheGet<CachedImport>(cfg, cacheParts);
     if (cached) {
@@ -124,9 +130,9 @@ export async function loadImport(
     }
   }
 
-  const { buffer, contentType } = await downloadBinary(cfg, spec);
-  const format = detectImportFormat(spec, contentType, buffer);
-  const fc = await loadBuffer(spec, format, buffer);
+  const { buffer, contentType } = await downloadBinary(cfg, normalized);
+  const format = detectImportFormat(normalized, contentType, buffer);
+  const fc = await loadBuffer(normalized, format, buffer);
 
   if (!noCache) {
     await cacheSet(cfg, cacheParts, { fc, format });

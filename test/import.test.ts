@@ -8,6 +8,10 @@ describe("detectImportFormat", () => {
     expect(detectImportFormat("/tmp/wk.shp", null)).toBe("shapefile");
   });
 
+  it("trims whitespace around spec", () => {
+    expect(detectImportFormat("\nhttps://x.de/wk.zip\n", null)).toBe("shapefile-zip");
+  });
+
   it("detects by content-type", () => {
     expect(detectImportFormat("https://x.de/download", "application/geo+json")).toBe("geojson");
     expect(detectImportFormat("https://x.de/download", "application/zip")).toBe("shapefile-zip");
