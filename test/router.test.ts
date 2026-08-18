@@ -76,6 +76,28 @@ describe("decideRoute", () => {
     expect(d.bkg?.layers).toEqual(["gem", "krs"]);
   });
 
+  it("routes boundary + source nominatim to Nominatim", () => {
+    const d = decideRoute({
+      query: "Gonsenheim, Mainz",
+      intent: "boundary",
+      source: "nominatim",
+    });
+    expect(d.source).toBe("nominatim");
+    expect(d.reason).toMatch(/nominatim/i);
+  });
+
+  it("source nominatim wins over auto BKG for Bundesland", () => {
+    const d = decideRoute({ query: "Hessen", source: "nominatim", intent: "boundary" });
+    expect(d.source).toBe("nominatim");
+    expect(d.bkg).toBeUndefined();
+  });
+
+  it("source bkg wins over boundary intent to Nominatim default", () => {
+    const d = decideRoute({ query: "Frankfurt", source: "bkg" });
+    expect(d.source).toBe("bkg");
+    expect(d.bkg?.layers).toEqual(["gem", "krs"]);
+  });
+
   it("routes OSM id to lookup", () => {
     const d = decideRoute({ query: "R62422" });
     expect(d.intent).toBe("lookup");

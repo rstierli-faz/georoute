@@ -12,9 +12,90 @@ import {
   parseVg250Layer,
   resolveBoundaryAdmin,
 } from "../geo/bkg.js";
+
+type ForcedSource = Exclude<Source, "auto" | "import">;
+
+function routeForced(
+  forced: ForcedSource,
+  query: string,
+  intentIn: FetchOptions["intent"],
+  layerOverride: ReturnType<typeof parseVg250Layer>,
+): RouteDecision {
+  if (forced === "nominatim") {
+    return {
+      intent: "place",
+      source: "nominatim",
+      reason:
+        intentIn === "boundary"
+          ? "source=nominatim (Grenze/OSM-Polygon)"
+          : "source=nominatim",
+    };
+  }
+
+  if (forced === "naturalearth") {
+    const country = query ? looksLikeCountry(query) : undefined;
+    if (country?.all || /^alle\s+länder/i.test(query)) {
+      return {
+        intent: "boundary",
+        source: "naturalearth",
+        reason: "source=naturalearth (alle Länder)",
+        allCountries: true,
+      };
+    }
+    return {
+      intent: "boundary",
+      source: "naturalearth",
+      reason: "source=naturalearth",
+      countryQuery: country?.name ?? query,
+      allCountries: false,
+    };
+  }
+
+  if (forced === "bkg") {
+    const countryForced = query ? looksLikeCountry(query) : undefined;
+    if (countryForced && !countryForced.all) {
+      return {
+        intent: "boundary",
+        source: "bkg",
+        reason: "source=bkg (amtlicher Staat)",
+        bkg: {
+          layers: [layerOverride ?? "sta"],
+          cqlFilter: `gen=${cqlLiteral("Deutschland")}`,
+          queryLabel: "Deutschland",
+        },
+      };
+    }
+    const bkg = resolveBoundaryAdmin(query, layerOverride);
+    return {
+      intent: "boundary",
+      source: "bkg",
+      reason:
+        intentIn === "boundary" ? "source=bkg (amtliche Grenze)" : "source=bkg",
+      bkg,
+    };
+  }
+
+  if (forced === "overpass") {
+    return {
+      intent: "features",
+      source: "overpass",
+      reason: "source=overpass",
+    };
+  }
+
+  return {
+    intent: "place",
+    source: "nominatim",
+    reason: "source=hybrid → Nominatim",
+  };
+}
+
 export function decideRoute(opts: FetchOptions): RouteDecision {
   const query = (opts.query ?? "").trim();
-  const forced = opts.source && opts.source !== "auto" ? opts.source : undefined;
+  const forced =
+    opts.source && opts.source !== "auto" && opts.source !== "import"
+      ? (opts.source as ForcedSource)
+      : undefined;
   const intentIn = opts.intent && opts.intent !== "auto" ? opts.intent : undefined;
 
   if (opts.osmId) {
@@ -83,77 +164,41 @@ export function decideRoute(opts: FetchOptions): RouteDecision {
     };
   }
 
-  const country = query ? looksLikeCountry(query) : undefined;
-  if (
-    forced === "naturalearth" ||
-    (country && !forced) ||
-    (intentIn === "boundary" && country && !forced)
-  ) {
-    if (country?.all || /^alle\s+länder/i.test(query)) {
-      return {
-        intent: "boundary",
-        source: "naturalearth",
-        reason: "Ländergrenzen → Natural Earth",
-        allCountries: true,
-      };
-    }
-    if (country || forced === "naturalearth") {
-      return {
-        intent: "boundary",
-        source: "naturalearth",
-        reason: "Ländergrenze → Natural Earth",
-        countryQuery: country?.name ?? query,
-        allCountries: false,
-      };
-    }
+  if (forced) {
+    return routeForced(forced, query, intentIn, layerOverride);
   }
 
-  if (forced === "bkg") {
-    const q = query || "";
-    const countryForced = q ? looksLikeCountry(q) : undefined;
-    if (countryForced && !countryForced.all) {
-      return {
-        intent: "boundary",
-        source: "bkg",
-        reason: "source=bkg (amtlicher Staat)",
-        bkg: {
-          layers: [layerOverride ?? "sta"],
-          cqlFilter: `gen=${cqlLiteral("Deutschland")}`,
-          queryLabel: "Deutschland",
-        },
-      };
-    }
-    const bkg = resolveBoundaryAdmin(q, layerOverride);
+  const country = query ? looksLikeCountry(query) : undefined;
+  if (country?.all || /^alle\s+länder/i.test(query)) {
     return {
       intent: "boundary",
-      source: "bkg",
-      reason: "source=bkg",
-      bkg,
+      source: "naturalearth",
+      reason: "Ländergrenzen → Natural Earth",
+      allCountries: true,
+    };
+  }
+  if (country) {
+    return {
+      intent: "boundary",
+      source: "naturalearth",
+      reason: "Ländergrenze → Natural Earth",
+      countryQuery: country.name,
+      allCountries: false,
     };
   }
 
   if (intentIn === "boundary") {
-    const q = query || "";
     return {
       intent: "boundary",
       source: "bkg",
       reason: "Fläche unterhalb Staat → BKG VG250",
-      bkg: resolveBoundaryAdmin(q, layerOverride),
-    };
-  }
-
-  if (forced === "overpass") {
-    return {
-      intent: "features",
-      source: "overpass",
-      reason: "source=overpass",
-      tags: opts.tags,
+      bkg: resolveBoundaryAdmin(query, layerOverride),
     };
   }
 
   return {
-    intent: intentIn === "place" ? "place" : "place",
-    source: forced === "hybrid" ? "nominatim" : (forced ?? "nominatim"),
+    intent: "place",
+    source: "nominatim",
     reason: "Ortsname → Nominatim",
   };
 }

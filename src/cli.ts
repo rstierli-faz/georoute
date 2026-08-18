@@ -161,6 +161,7 @@ Beispiele:
   geo fetch "Museen in Mainz" -o public/museums.geojson
 
 Flüsse/Orte: --source nominatim. Karten: --for-map oder --max-zoom 6|8|10|12.
+--source hat Vorrang vor --intent (boundary + nominatim → OSM-Grenze).
 Natural Earth / BKG brauchen keinen GEO_USER_AGENT; OSM schon.`,
     ),
 ).action((query: string, opts) => runFetch(query, opts));

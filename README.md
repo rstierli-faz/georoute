@@ -153,7 +153,7 @@ npm run geo -- attribution public/de.geojson
 | `50.11,8.68` | Nominatim reverse |
 | `R62422`, `R123924` (Rhein) | Nominatim lookup |
 
-`--source` und `--intent` überschreiben die Wahl. `--source nominatim` erzwingt OSM/Nominatim (z. B. Flüsse statt BKG-Grenzen). `--source bkg` erzwingt BKG. `--layer sta|lan|rbz|krs|vwg|gem` wählt die VG250-Ebene. `--geometry full|bbox|centroid|none`. Standard: volle Geometrie in `-o`. `--for-map` ist die bequeme Voreinstellung für Karten; `--max-zoom N` steuert die Auflösung explizit (6=Europa, 8=Region, 10=Standard, 12=nah). `--simplify` ist der Low-Level-Schalter in Grad. `--scale 110m|50m|10m` gilt nur für Natural Earth (`10m` wird einmal nach `.cache` geladen).
+`--source` und `--intent` überschreiben die Wahl. **`--source` hat immer Vorrang** — z. B. `--source nominatim --intent boundary` für OSM-Grenzen (Stadtteile), nicht BKG. Ohne `--source`: `--intent boundary` → BKG (amtliche Gemeinde/Kreis). `--source nominatim` erzwingt OSM/Nominatim (z. B. Flüsse statt BKG-Grenzen). `--source bkg` erzwingt BKG. `--layer sta|lan|rbz|krs|vwg|gem` wählt die VG250-Ebene. `--geometry full|bbox|centroid|none`. Standard: volle Geometrie in `-o`. `--for-map` ist die bequeme Voreinstellung für Karten; `--max-zoom N` steuert die Auflösung explizit (6=Europa, 8=Region, 10=Standard, 12=nah). `--simplify` ist der Low-Level-Schalter in Grad. `--scale 110m|50m|10m` gilt nur für Natural Earth (`10m` wird einmal nach `.cache` geladen).
 
 ## Policy
 
