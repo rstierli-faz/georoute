@@ -1,10 +1,10 @@
-# Geo MCP — Planung
+# Geo MCP — Roadmap
 
 Stand: 2026-08-18  
 Repo: `geo_mcp_source`  
-Status: **CLI lauffähig** — Fetch (Nominatim/Overpass/Natural Earth) plus Datei-Tools (inspect, clip, join, PMTiles). MCP später.
+Status: **CLI produktiv** — Fetch (Nominatim / Overpass / Natural Earth / **BKG VG250**), **`geo import`** (GeoJSON / Shapefile-ZIP per URL), Datei-Tools (inspect, clip, join, PMTiles, …), **`--for-map` / `--max-zoom`**. Agent-Doku: `docs/langdock-agent.md`. MCP später.
 
-Ziel dieses Dokuments: alle Infos, Entscheidungen und TODOs für einen MCP-Server, der Karten- und Geodaten als **GeoJSON** liefert. **Nominatim** und **Overpass** für Orte/OSM-Objekte; **Natural Earth** für Ländergrenzen. Der Server entscheidet intern, welche Quelle für die jeweilige Anfrage besser ist. Weitere APIs und Geo-Tools folgen in späteren Phasen.
+Ziel dieses Dokuments: alle Infos, Entscheidungen und TODOs für einen MCP-Server, der Karten- und Geodaten als **GeoJSON** liefert. **Nominatim** und **Overpass** für Orte/OSM-Objekte; **Natural Earth** für Ländergrenzen; **BKG VG250** für amtliche DE-Verwaltung; **`geo import`** für Wahlkreise und andere externe Quellen (URL / lokale Datei). Der Router entscheidet bei `fetch`, welche Live-Quelle passt. Weitere APIs folgen in späteren Phasen.
 
 ---
 
@@ -79,13 +79,19 @@ Einmal: Repo klonen, `.env.example` → `.env` mit `GEO_USER_AGENT`, `npm instal
 
 ```bash
 # Länderfläche → Datei im aktuellen Projekt
-geo fetch "Deutschland" --out public/de.geojson
+geo fetch "Deutschland" --for-map -o public/de.geojson
+
+# DE-Verwaltung (Router → BKG)
+geo fetch "alle Kreise in Hessen" --for-map -o public/he-kreise.geojson
 
 # OSM-Features in einem Ort
-geo fetch "Museen in Mainz" --out src/lib/data/museums.geojson
+geo fetch "Museen in Mainz" -o public/museums.geojson
+
+# Wahlkreise / fremde Quellen (kein fetch-Router)
+geo import "https://…/wahlkreise.zip" --for-map -o public/wk.geojson --attribution "…"
 
 # danach Tiles für MapLibre
-geo pmtiles src/lib/data/museums.geojson --out public/museums.pmtiles --layer museums
+geo pmtiles public/museums.geojson -o public/museums.pmtiles --layer museums
 ```
 
 Stdout bleibt kurz: Pfad, Feature-Anzahl, Quelle, Attribution. Die Geometrie steht in der Datei, nicht im Chat.
@@ -159,19 +165,26 @@ Beide nutzen OpenStreetMap-Daten (Lizenz: **ODbL 1.0**, Attribution Pflicht).
 
 Das ist die Kernfunktion des MCP. Der Agent soll möglichst **ein** High-Level-Tool aufrufen; intern wird geroutet.
 
-| Anfrage-Typ | Beispiel | API | Warum |
+| Anfrage-Typ | Beispiel | Quelle | Warum |
 |---|---|---|---|
 | Named Place / Adresse | „Römerberg Frankfurt“, „10115 Berlin“ | **Nominatim** | Geocoding, Ranking, Display-Name |
-| Ländergrenze / Länderflächen | „Deutschland“, „alle Länder“, Weltkarte | **Natural Earth** | Kartografisch generalisiert, klein, Public Domain — nicht OSM |
-| Eine benannte Fläche unterhalb Staat | „Hessen“, „Stadt Köln“, „Alpen“ | **Nominatim** + `polygon_geojson` | Admin-/Place-Polygone; DE-amtlich später BKG |
+| Ländergrenze / Länderflächen | „Deutschland“, „alle Länder“, Weltkarte | **Natural Earth** | Kartografisch generalisiert, klein, Public Domain |
+| DE-Verwaltung (auto) | „Hessen“, „alle Kreise in Bayern“, AGS | **BKG VG250** | Amtlich, AGS, dl-de/by-2-0 — **implementiert** |
+| Gemeinde-Grenze (auto) | „Mainz“ mit `--intent boundary` | **BKG VG250** | Gemeinde, Fallback Kreis |
+| Stadtteil / OSM-Grenze | „Gonsenheim, Mainz“ | **Nominatim** | `--source nominatim` (BKG hat kein Gonsenheim) |
+| Fluss / OSM-Geometrie | „Rhein“, `R123924` | **Nominatim** | `--source nominatim` oder `lookup` |
 | Reverse | 50.11, 8.68 → Adresse | **Nominatim** `/reverse` | Dafür gebaut |
-| OSM-ID, nur Geometrie/Adresse | `R62422` (Hessen) | **Nominatim** `/lookup` | Einfach, oft inkl. Polygon |
-| OSM-ID, volle Member/Tags | Relation mit vielen Ways | **Overpass** `out geom` | Lookup liefert nicht immer die volle OSM-Struktur |
-| Alle Features eines Typs | „alle Museen in Mainz“ | **Hybrid** | Nominatim findet Area, Overpass holt `tourism=museum` |
-| Tag + Bbox | Restaurants in `[south,west,north,east]` | **Overpass** | Nominatim verbietet POI-Scraping / ist dafür ungeeignet |
-| Liniennetze, Landuse, Gewässer | Flüsse, Wälder, Bahnlinien | **Overpass** | Mengen + Tags, nicht einzelne Place-Hits |
-| Unscharfer Name ohne Tags | „Eiffelturm“ | **Nominatim** | Suche nach Bedeutung, nicht nach `tourism=attraction` |
-| Sehr große OSM-Geometrie | Stadtgrenze mit allen Buchten | **Nominatim** + **simplify** | Threshold/Datei; Länder trotzdem Natural Earth |
+| OSM-ID | `R62422` | **Nominatim** `/lookup` | Einfach, oft inkl. Polygon |
+| Alle Features eines Typs | „alle Museen in Mainz“ | **Hybrid** | Nominatim findet Area, Overpass holt Tags |
+| Tag + Bbox | Restaurants in `[south,west,north,east]` | **Overpass** | Nominatim ungeeignet für POI-Mengen |
+| Wahlkreise / GovData / Shapefile-URL | BTW-ZIP, Landtags-GeoJSON | **`geo import`** | Kein Router — URL/Pfad + `--attribution` |
+| Unscharfer Name ohne Tags | „Eiffelturm“ | **Nominatim** | Suche nach Bedeutung |
+
+**Router-Overrides (entschieden):**
+
+- **`--source` schlägt `--intent`** — z. B. `--source nominatim --intent boundary` → OSM, nicht BKG.
+- Ohne `--source`: `--intent boundary` → BKG (amtliche Gemeinde/Kreis).
+- Wahlkreise **nie** über `fetch` — immer `import`.
 
 **Hybrid (Standard für „X in Y“):**
 
@@ -183,9 +196,9 @@ Das ist die Kernfunktion des MCP. Der Agent soll möglichst **ein** High-Level-T
 
 Fallback, wenn Area-Query scheitert: Bbox aus Nominatim + Overpass-Bbox-Query (unpräziser, aber robust).
 
-**Explizite Overrides:** Tools bekommen `source: "auto" | "nominatim" | "overpass" | "hybrid" | "naturalearth"`. Default: `auto`.
+**Explizite Overrides:** `source: auto | nominatim | overpass | hybrid | naturalearth | bkg`. Default: `auto`. **`--source` hat Vorrang vor `--intent`.**
 
-### 2.4 Natural Earth — Ländergrenzen (entschieden)
+### 2.4 Natural Earth — Ländergrenzen (entschieden, implementiert)
 
 **Entscheidung:** Ländergrenzen kommen aus **Natural Earth**, nicht aus Nominatim/Overpass.
 
@@ -200,8 +213,8 @@ OSM-Länderpolygone sind zu detailliert, inkonsistent generalisiert und sprengen
 | Auswahl | ISO-A2 / ISO-A3, sonst `NAME` / `ADMIN` (DE-Aliase in einer kleinen Map) |
 | Lieferung | lokal unter `data/naturalearth/` via `npm run data:ne`, **nicht im Git**; nicht per Request laden |
 | Quelle der Dateien | [nvkelso/natural-earth-vector](https://github.com/nvkelso/natural-earth-vector) `geojson/` (Release z. B. 5.1.1) |
-| Lizenz | Public Domain — Credit „Natural Earth“ in `mcp.attribution` |
-| Nicht dafür | Bundesländer, NUTS, Gemeinden → weiter OSM, später BKG/GISCO |
+| Lizenz | Public Domain — Credit „Natural Earth“ in `geo.attribution` |
+| Nicht dafür | DE-Bundesländer, Kreise, Gemeinden → **BKG**; EU-NUTS → später GISCO |
 
 `scale: "auto" | "110m" | "50m" | "10m"` am Tool. `auto`: Welt/alle Länder → 110m; 1–5 Länder → 50m; explizit „detailliert“ → 10m.
 
@@ -288,6 +301,21 @@ tippecanoe -zg -o out.pmtiles -l museums --drop-densest-as-needed in.geojson
 
 Ohne installiertes tippecanoe: Tool bricht klar ab („tippecanoe not found“), kein stiller JS-Fallback.
 
+### 2.7 `geo import` — externe Quellen (entschieden, implementiert)
+
+**Entscheidung:** Wahlkreise, GovData, Landesportale und beliebige GeoJSON/Shapefile-URLs **nicht** im Router hardcoden — generischer Import.
+
+| Thema | Festlegung |
+|---|---|
+| Befehl | `geo import <url-or-path> -o … [--for-map \| --max-zoom N] [--attribution "…"]` |
+| Formate | `.geojson`, `.json`, `.zip` (Shapefile), `.shp` (+ `.dbf`) |
+| Remote | Download + Cache unter `.cache/geo/`; Spec wird getrimmt (Whitespace) |
+| BTW 2025 | Shapefile-ZIP der Bundeswahlleiterin — URL in README / `docs/langdock-agent.md` |
+| Kein Router | `fetch "alle Bundestagswahlkreise"` gibt es **nicht** (bewusst entfernt) |
+| Attribution | `--attribution` empfohlen; Warnung wenn fehlend |
+
+Typisch: BTW-/Landtagswahlkreise importieren → `join` mit CSV → MapLibre.
+
 ---
 
 ## 3. MCP-Oberfläche (Phase 1)
@@ -298,7 +326,8 @@ Wenige, klare Tools. Lieber intern intelligent als 20 Fast-identische Tools.
 
 | Tool | Zweck |
 |---|---|
-| `geo_fetch` | **Haupttool.** Intent + Query. Router wählt API. Liefert GeoJSON. |
+| `geo_fetch` | **Haupttool.** Intent + Query. Router wählt Quelle. Liefert GeoJSON. |
+| `geo_import` | URL oder lokaler Pfad → GeoJSON (Wahlkreise, GovData, Shapefile-ZIP). |
 | `geo_geocode` | Nur Nominatim Search (Text → Punkte/Flächen). |
 | `geo_reverse` | Nur Nominatim Reverse. |
 | `geo_lookup` | OSM-IDs → GeoJSON (Nominatim Lookup, optional Overpass-Fallback). |
@@ -310,30 +339,33 @@ Wenige, klare Tools. Lieber intern intelligent als 20 Fast-identische Tools.
 ### 3.2 `geo_fetch` — grobes Input-Schema
 
 ```text
-query: string                  # "Hessen" | "Museen in Mainz" | "50.1,8.6"
-intent: auto | place | boundary | features | reverse
+query: string
+intent: auto | place | boundary | features | reverse | lookup
 geometry: none | bbox | centroid | full
-simplify: number | "auto"      # polygon_threshold bzw. Turf-Simplify
-limit: number                  # max. Features
-lang: string                   # z.B. "de"
-bbox: [west, south, east, north]  # optionaler Suchraum
-tags: { key: value }           # optional, für features
-osm_id: string                 # "R62422" optional
-source: auto | nominatim | overpass | hybrid | naturalearth
-scale: auto | 110m | 50m | 10m   # nur Natural Earth / Länder
-output: inline | file          # file → GeoJSON auf Disk, Tool gibt Pfad + Stats
-pmtiles: boolean               # optional, nach File-Output tippecanoe anwerfen
+simplify: number | "auto"       # Low-Level; meist --for-map / --max-zoom
+maxZoom: number                 # 6|Europa, 8|Region, 10|Standard, 12|nah
+forMap: boolean                 # Kurzform maxZoom=10, topologie-erhaltend
+limit: number
+lang: string
+bbox: [west, south, east, north]
+tags: { key: value }
+osm_id: string
+source: auto | nominatim | overpass | hybrid | naturalearth | bkg
+scale: auto | 110m | 50m | 10m   # nur Natural Earth
+layer: sta | lan | rbz | krs | vwg | gem   # nur BKG
+output: file via -o / --out     # GeoJSON auf Disk; stdout = Kurzinfo-JSON
 ```
 
-`intent=auto` Heuristik (erste Version, regelbasiert, kein LLM im Server):
+`intent=auto` Heuristik (regelbasiert, getestet in `test/router.test.ts`):
 
-- Query sieht aus wie Koordinaten → `reverse`
-- Query enthält „in“ / „bei“ + Feature-Wort (Museum, Fluss, Restaurant, …) → `features`
-- Query ist OSM-ID (`^[NWR]\d+$`) → `lookup`
-- Query ist ein Staat / „Ländergrenzen“ / ISO-2/3 → **Natural Earth**
-- sonst → `place` (Nominatim, bei Bedarf mit Polygon)
-
-Feature-Wörter: Mapping-Tabelle OSM-Tags (`museum` → `tourism=museum`, `fluss` → `waterway=river`, …). Unbekanntes Wort → Nominatim zuerst, dann Overpass-Name-Suche.
+- Koordinaten → `reverse`
+- „X in Y“ + Feature-Wort → `features` (Hybrid)
+- OSM-ID → `lookup`
+- Staat / „alle Länder“ / ISO → **Natural Earth**
+- DE-Bundesland / „alle Kreise in …“ / AGS → **BKG**
+- `--intent boundary` (ohne `--source`) → **BKG** (Gemeinde/Kreis)
+- **`--source` gesetzt → gewinnt immer** (auch gegen `boundary`)
+- sonst → Nominatim (`place`)
 
 ### 3.3 Kanonische Ausgabe
 
@@ -343,26 +375,27 @@ Jedes Tool liefert:
 {
   "type": "FeatureCollection",
   "features": [ ],
-  "mcp": {
-    "source": "nominatim" | "overpass" | "hybrid",
+  "geo": {
+    "source": "nominatim" | "overpass" | "hybrid" | "naturalearth" | "bkg" | "import",
     "reason": "kurze Begründung",
     "queries": ["…"],
-    "attribution": "Data © OpenStreetMap contributors, ODbL 1.0",
+    "attribution": "…",
     "featureCount": 12,
     "simplified": true,
     "bbox": [west, south, east, north],
-    "warnings": []
+    "warnings": [],
+    "path": "/abs/pfad/out.geojson",
+    "bytes": 12345
   }
 }
 ```
 
-Zusätzlich bei `output=file`: `mcp.path`, `mcp.bytes`.
+**Geometrie-Policy (entschieden, implementiert):**
 
-**Kontext-Schutz (wichtig):**
-
-- Default `geometry=bbox` oder stark vereinfachtes Polygon, nicht Roh-Grenze von DE
-- Hartes Limit: z. B. max. N Features, max. M Koordinaten, sonst automatische Vereinfachung oder File-Output
-- Warnung im `mcp.warnings`, wenn gekürzt wurde
+- Mit `-o`: **volle Quell-Geometrie** (Default)
+- `--for-map` / `--max-zoom N`: vereinfachen für MapLibre (topologie-erhaltend bei Multi-Polygon)
+- stdout: nur Kurzinfo-JSON (`geo`-Block), nie die volle Geometrie
+- Warnung in `geo.warnings`, wenn vereinfacht oder leer
 
 ---
 
@@ -378,58 +411,70 @@ Cursor-Agent  oder  du im Terminal
 └───────┬───────────────┬─────────────┘
         ▼               ▼
    Nominatim         Overpass
-   Natural Earth     tippecanoe (PMTiles)
+   Natural Earth     BKG VG250
+   geo import        tippecanoe (PMTiles)
 ```
 
-### 4.1 Tech-Vorschlag (Phase 1)
+### 4.1 Tech (Phase 1, Ist-Stand)
 
-| Thema | Vorschlag | Begründung |
+| Thema | Ist | Anmerkung |
 |---|---|---|
-| Sprache | **TypeScript** + Node 22 | CLI, Tests, optional MCP; passt zum übrigen Stack |
-| Einstieg | **CLI** (`geo fetch`, `geo pmtiles`) | Phase 1; Agent ruft Commands auf |
-| MCP | optional, `@modelcontextprotocol/server` v2 | dünner Adapter, nicht der Kern |
-| Validation | Zod | CLI-Args und später Tool-Schemas |
-| OSM→GeoJSON | `osmtogeojson` | gleicher Weg wie Overpass Turbo |
-| Geo-Ops | `@turf/turf` (simplify, bbox, centroid, buffer später) | Standard |
-| HTTP | `fetch` + eigenes Rate-Limit | wenig Deps |
-| Config | Env: `GEO_USER_AGENT`, Base-URLs, Cache-Dir | Policy-konform |
-| Tests | Vitest + gemockte Fixtures | Queries ohne Public-API-Hammer |
+| Sprache | **TypeScript** + Node ≥ 22 | |
+| CLI | **Commander** | `src/cli.ts`, `src/cli/fileCommands.ts` |
+| MCP | noch nicht | dünner Adapter geplant |
+| Validation | manuell / Types | Zod optional für MCP-Phase |
+| OSM→GeoJSON | `osmtogeojson` | |
+| Geo-Ops | `@turf/*` + **topojson** (topology-preserving simplify) | |
+| Shapefile | `shapefile` + `fflate` | für `geo import` |
+| HTTP | `fetch` + Rate-Limit, Cache | `src/clients/http.ts` |
+| Config | `.env`: `GEO_USER_AGENT`, URLs, Cache-Dir | |
+| Tests | Vitest | `test/*.test.ts`, ohne Live-API-Pflicht |
 
-Python wäre möglich (`mcp` Python-SDK, `osm2geojson`), aber TS ist hier konsistenter.
-
-### 4.2 Projektstruktur (geplant)
+### 4.2 Projektstruktur (Ist)
 
 ```
 geo_mcp_source/
-  PLAN.md                 ← dieses Dokument
-  README.md               ← später, Setup + Cursor-Config
+  ROADMAP.md
+  README.md
+  docs/
+    langdock-agent.md     ← Wissensbasis für Langdock-Agent (npm-Befehle)
   package.json
   src/
-    cli.ts                ← geo fetch / geo pmtiles
-    index.ts              ← Library-Export; optional mcp.ts Adapter
-    server.ts             ← McpServer + Tool-Register
+    cli.ts
+    cli/fileCommands.ts   ← inspect, bbox, clip, join, pmtiles, …
+    index.ts              ← Library-Export
+    fetch.ts              ← fetchGeo, importGeo, explain
+    config.ts
+    types.ts
     router/
-      decide.ts           ← API-Wahl
+      decide.ts           ← routeForced(); --source schlägt --intent
       intents.ts
-      tagMap.ts           ← de/en Feature-Wörter → OSM-Tags
+      tagMap.ts
     clients/
       nominatim.ts
       overpass.ts
-      http.ts             ← User-Agent, retry, rate limit
+      bkg.ts
+      import.ts           ← URL/Pfad, Cache, Shapefile
+      binary.ts
+      http.ts
     geo/
+      bkg.ts              ← Parser, Bundesland, VG250-Layer
+      naturalearth.ts
+      shapefile.ts
       normalize.ts
-      simplify.ts
+      topologySimplify.ts
+      transform.ts
       osmtogeojson.ts
-    cache/
-      store.ts
-    tools/
-      geoFetch.ts
-      geoGeocode.ts
-      …
+      inspect.ts, join.ts, pmtiles.ts, snippet.ts, write.ts
+    io/geojsonFile.ts
+    cache/store.ts
+  scripts/pull-naturalearth.ts
   test/
-    fixtures/
     router.test.ts
-  dist/
+    bkg.test.ts
+    import.test.ts
+    …
+  dist/                   ← nach npm run build
 ```
 
 ### 4.3 Cursor-Anbindung (später)
@@ -473,11 +518,13 @@ Nominatim/Overpass bleiben die richtige Wahl für *benannte OSM-Objekte* und *Ta
 | **C** | **Geofabrik** | OSM-Extracts ganzer Regionen | De-facto-Standard, täglich, nicht live-query | PBF/Shape-Download, kein Objekt-API | nein |
 | **C** | **Wikidata SPARQL** | Stabile IDs, Labels, OSM-Verknüpfung | Wikimedia, guter Identifier-Layer — **keine** zuverlässige Geometrie-Quelle | `query.wikidata.org` | nein; Timeouts möglich |
 
-**Router (aktuell + später):**  
-„Ländergrenze / alle Länder“ → **Natural Earth** (entschieden, siehe 2.4).  
-„Fläche von Hessen / NUTS / Gemeinde mit AGS“ → später **BKG oder GISCO**, bis dahin Nominatim.  
-„Bundesstaat irgendwo auf der Welt“ → später **geoBoundaries**.  
-„Museum in Mainz / Fluss / Gebäude“ → **Nominatim + Overpass**.
+**Router (Ist-Stand):**  
+„Ländergrenze / alle Länder“ → **Natural Earth**.  
+„Hessen / alle Kreise / AGS / Mainz --intent boundary“ → **BKG VG250**.  
+„Museum in Mainz / Fluss mit --source nominatim“ → **Nominatim + Overpass**.  
+„Wahlkreise / GovData-URL“ → **`geo import`**.  
+„NUTS / Eurostat-kompatibel“ → später **GISCO**.  
+„Bundesstaat weltweit“ → später **geoBoundaries**.
 
 ### 5.2 Kurzprofile der A-Quellen
 
@@ -567,7 +614,11 @@ Schon festgelegt oder im Backlog: Natural Earth, PMTiles, BKG/GISCO, Turf-Basics
 
 Regel: lieber **wenige Tools, die Dateien im Workspace verarbeiten**, als noch eine Live-API. GeoJSON → Transform → PMTiles ist die Erweiterungsschiene.
 
-### 5.8 MCP-Extras
+### 5.8 Agent-Anbindung (Langdock, implementiert)
+
+`docs/langdock-agent.md` — Wissensbasis für Agenten, die **nur `npm run geo -- …`-Befehle** ausgeben (Router-Tabelle, BTW-URL, Verbote, `--source`-Priorität). MCP-Adapter kann dieselbe Doku als Tool-Beschreibung nutzen.
+
+### 5.9 MCP-Extras (Backlog)
 
 - Resources: `geo://place/{osmId}` zum Nachlesen
 - Prompts: „Grenze holen und vereinfachen für MapLibre maxZoom 10“
@@ -588,53 +639,47 @@ Regel: lieber **wenige Tools, die Dateien im Workspace verarbeiten**, als noch e
 
 ---
 
-## 7. Offene Fragen (vor dem Coden klären)
+## 7. Offene Fragen
 
-- [x] User-Agent / Kontakt: **Env** `GEO_USER_AGENT` (+ optional `GEO_CONTACT_EMAIL`); Vorlage `.env.example`, keine Fake-Defaults
-- [ ] Public APIs vs. eigene Overpass-Instanz: erst messen; DE-PBF nicht ohne Engine
-- [x] OSM-DE komplett lokal als PBF: **nein** (siehe 2.5); DE-Admin später BKG
-- [ ] Default-Geometrie: `bbox`, vereinfachtes Polygon, oder voll?
-- [ ] Sollen Tools standardmäßig ins Filesystem schreiben (Workspace) oder inline?
-- [ ] Sprache der Tool-Descriptions: EN (MCP-üblich fürs Modell) + DE in README?
-- [ ] Package-Name / MCP-Server-Name: `geo-mcp`?
-- [x] Ländergrenzen: **Natural Earth** (admin_0_countries, Default 50m)
-- [x] PMTiles-Export aus GeoJSON (tippecanoe), CLI `geo pmtiles`
-- [x] Form: **CLI+Library zuerst**, MCP nur als Adapter (siehe 1.4)
-
-Empfehlung, falls nichts Gegenteiliges kommt:
-
-- User-Agent als Env, ohne Default-Fake
-- Public APIs + konfigurierbare URLs
-- Default `geometry=full` nur unter Größenlimit, sonst auto-simplify
-- Inline bis Limit, darüber automatisch `file`
-- Tool-Descriptions auf Englisch, Doku auf Deutsch
-- Name: `geo-mcp`
-- Phase 1: CLI + Library (Nominatim, Overpass, Router), Natural Earth, Datei-Output; MCP später als Adapter
+- [x] User-Agent / Kontakt: **Env** `GEO_USER_AGENT` (+ optional `GEO_CONTACT_EMAIL`)
+- [ ] Public APIs vs. eigene Overpass-Instanz: erst messen
+- [x] OSM-DE komplett lokal als PBF: **nein** (siehe 2.5)
+- [x] DE-Verwaltung: **BKG VG250** implementiert
+- [x] Wahlkreise: **`geo import`**, kein fetch-Router (kein hardcodierter BWL-Client)
+- [x] Default-Geometrie: **voll** mit `-o`; Karten via `--for-map` / `--max-zoom`
+- [x] Output: **stdout = Kurzinfo**, Geometrie nur mit `-o`
+- [ ] Package-/CLI-Name final: aktuell `geo` (npm); Projektname später (GeoRoute, …)
+- [x] Ländergrenzen: **Natural Earth**
+- [x] PMTiles: **tippecanoe**, CLI `geo pmtiles`
+- [x] Form: **CLI+Library zuerst**, MCP Adapter später
+- [ ] MCP: Tool-Descriptions EN oder DE?
+- [ ] GISCO vs. geoBoundaries: Priorität für Phase 3
 
 ---
 
 ## 8. TODOs
 
-### Phase 0 — Konzept (dieses Dokument)
+### Phase 0 — Konzept
 
-- [x] Ziel, APIs, Router-Logik, Tool-Schnitt, Tech, Backlog aufschreiben
-- [ ] Offene Fragen in Abschnitt 7 beantworten
-- [ ] Phase-1-Scope bestätigen
+- [x] Ziel, APIs, Router-Logik, Tool-Schnitt, Tech, Backlog
+- [x] Phase-1-Scope umgesetzt
 
-### Phase 1 — MVP
+### Phase 1 — MVP (erledigt)
 
-- [x] Repo-Grundgerüst: `package.json`, TS, Vitest, CLI-Entry `geo`, `.gitignore`, `.env.example`
-- [x] README: Setup, Attribution, Limits (kein MCP)
+- [x] Repo-Grundgerüst: `package.json`, TS, Vitest, CLI `geo`, `.gitignore`, `.env.example`
+- [x] README + CLI-Hilfe (`geo --help`, `fetch --help`, `import --help`)
 - [x] HTTP-Client: User-Agent, 1 req/s Nominatim, Retry, Timeout
-- [x] Nominatim-Client: search, reverse, lookup, `polygon_geojson`, `format=geojson`
-- [x] Overpass-Client: POST QL, Timeout-Header, optional Endpoint-Failover
-- [x] `osmtogeojson` + Normalizer → einheitliche FeatureCollection
-- [x] Router + `tagMap` (DE/EN → OSM-Tags) + Heuristik-Tests
-- [x] CLI: `fetch`, `geocode`, `reverse`, `lookup`, `features`, `overpass`, `explain`
-- [x] Simplify / Feature-Limit / File-Output
-- [x] Disk-Cache (TTL) für Nominatim- und Overpass-Responses
-- [x] Tests ohne Live-API; Natural-Earth-Fetch smoke-getestet
-- [x] Live-OSM (Hessen / Museen Mainz / Reverse) — `.env` gesetzt
+- [x] Nominatim: search, reverse, lookup, `polygon_geojson`
+- [x] Overpass + Hybrid (Area + Bbox-Fallback)
+- [x] Natural Earth (110m/50m/10m, `npm run data:ne`)
+- [x] **BKG VG250** WFS (Länder, Kreise, Gemeinden, AGS)
+- [x] **`geo import`** (GeoJSON, Shapefile-ZIP, URL-Cache, `--attribution`)
+- [x] Router + `tagMap` + Tests; **`--source` schlägt `--intent`**
+- [x] CLI: `fetch`, `geocode`, `reverse`, `lookup`, `features`, `overpass`, `explain`, `import`
+- [x] `--for-map` / `--max-zoom` + topologie-erhaltende Vereinfachung
+- [x] Disk-Cache (Nominatim, Overpass, Import)
+- [x] Datei-Tools: inspect, bbox, centroid, simplify, clip, dissolve, join, attribution, snippet, pmtiles
+- [x] `docs/langdock-agent.md` für externe Agenten
 
 ### Phase 2 — Härten
 
@@ -646,22 +691,29 @@ Empfehlung, falls nichts Gegenteiliges kommt:
 
 ### Phase 3 — Erweiterungen (Backlog)
 
-- [x] Natural Earth `admin_0_countries` bundlen (110m / 50m), Lookup ISO/Name, `scale=auto`; 10m on-demand
-- [ ] GISCO (EU NUTS / amtliche EU-Länder, wenn Natural Earth nicht reicht)
-- [ ] Optional: lokale Overpass-Instanz (Geofabrik DE), nur URL umbiegen
-- [x] BKG VG250 WFS (DE-Verwaltung: Länder, Kreise, Gemeinden, AGS)
+- [x] Natural Earth `admin_0_countries` (110m / 50m / 10m on-demand)
+- [x] BKG VG250 WFS (DE-Verwaltung)
+- [x] `geo import` + Shapefile-Pipeline
+- [x] Datei-Tools + PMTiles + MapLibre-Snippet
+- [ ] **MCP-Adapter** (dünne Schicht über Library)
+- [ ] GISCO (EU NUTS / Eurostat-kompatible Grenzen)
+- [ ] Optional: lokale Overpass-Instanz (Geofabrik DE)
 - [ ] geoBoundaries ADM1+ global
-- [ ] OpenRouteService (HeiGIT) für Isochronen — nur mit Key
+- [ ] OpenRouteService (Isochronen) — nur mit Key
 - [ ] Open-Meteo Elevation
-- [x] Datei-Tools: inspect, bbox, centroid, simplify, clip, dissolve, join, attribution, snippet
-- [x] `geo pmtiles`: tippecanoe wrappen (layer, zoom, Output-Pfad), GeoJSON bleibt Pflicht-Zwischenformat
-- [x] GeoJSON in Zielpfad schreiben (`-o` / `--out`)
-- [ ] Turf Buffer (Intersect/Clip/Area/Dissolve sind da)
-- [ ] Resources + Prompts
-- [ ] Streamable HTTP
+- [ ] Turf Buffer
+- [ ] Resources + Prompts (MCP)
+- [ ] Streamable HTTP (MCP)
 
 ---
 
 ## 9. Nächster konkreter Schritt
 
-Fetch und Datei-Tools sind nutzbar. BKG VG250 für DE-Verwaltung ist angebunden. Nächster Schritt: GISCO (NUTS/Eurostat) oder MCP-Adapter.
+Phase 1 ist abgeschlossen. Sinnvolle nächste Schritte (Priorität offen):
+
+1. **MCP-Adapter** — dieselben Funktionen wie CLI, Metadata-Feld `geo` beibehalten
+2. **GISCO** — NUTS / EU-Statistik-Grenzen (wenn Eurostat-Joins gebraucht werden)
+3. **Phase 2** — robusteres Overpass-Error-Handling, mehr Tag-Mappings
+4. **Projektname** festlegen (Package bleibt vorerst `geo`)
+
+Referenz für Agenten: `docs/langdock-agent.md` · Nutzer-Doku: `README.md`
