@@ -85,7 +85,11 @@ export function decideRoute(opts: FetchOptions): RouteDecision {
   }
 
   const country = query ? looksLikeCountry(query) : undefined;
-  if (forced === "naturalearth" || country || (intentIn === "boundary" && country)) {
+  if (
+    forced === "naturalearth" ||
+    (country && !forced) ||
+    (intentIn === "boundary" && country && !forced)
+  ) {
     if (country?.all || /^alle\s+länder/i.test(query)) {
       return {
         intent: "boundary",

@@ -30,11 +30,18 @@ function commonOpts(cmd: Command): Command {
   return cmd
     .option("-o, --out <file>", "GeoJSON-Datei (sonst nur Kurzinfo auf stdout)")
     .option("--intent <intent>", "auto|place|boundary|features|reverse|lookup", "auto")
-    .option("--source <source>", "auto|nominatim|overpass|hybrid|naturalearth|bkg", "auto")
+    .option(
+      "--source <source>",
+      "auto|nominatim|overpass|hybrid|naturalearth|bkg; nominatim z. B. für Flüsse/OSM-Features statt BKG/NE",
+      "auto",
+    )
     .option("--layer <layer>", "VG250: sta|lan|rbz|krs|vwg|gem")
     .option("--geometry <mode>", "none|bbox|centroid|full", "full")
     .option("--simplify <n>", "Direkte Toleranz in Grad (0=aus); meist lieber --for-map oder --max-zoom", "0")
-    .option("--max-zoom <n>", "Für Karten vereinfachen, passend zu MapLibre maxZoom (z. B. 6, 8, 10, 12)")
+    .option(
+      "--max-zoom <n>",
+      "Beim Fetch vereinfachen für MapLibre maxZoom: 6=Europa, 8=Region, 10=Standard, 12=nah",
+    )
     .option("--for-map", "Kurzform für typische Karten: --max-zoom 10")
     .option("--limit <n>", "max. Features", "200")
     .option("--lang <code>", "Sprache", "de")
@@ -109,7 +116,18 @@ commonOpts(
   program
     .command("fetch")
     .description("Hauptbefehl: Router wählt Quelle; default volle Geometrie, optional --for-map/--max-zoom")
-    .argument("<query>", "Ort, Features, Koordinaten oder OSM-ID"),
+    .argument("<query>", "Ort, Features, Koordinaten oder OSM-ID")
+    .addHelpText(
+      "after",
+      `
+Beispiele:
+  geo fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
+  geo fetch "Hessen" --max-zoom 6 -o public/hessen.geojson
+  geo lookup R123924 --max-zoom 6 -o public/rhein6.geojson
+
+OSM-Features (Flüsse, Orte): --source nominatim. Ziel-Zoom: --max-zoom 6|8|10|12 oder --for-map.
+Suchbegriffe müssen in Nominatim existieren (z. B. "Rhein", nicht "Rheinverlauf").`,
+    ),
 ).action((query: string, opts) => runFetch(query, opts));
 
 commonOpts(
@@ -133,7 +151,7 @@ commonOpts(
 commonOpts(
   program
     .command("lookup")
-    .description("OSM-ID → GeoJSON")
+    .description("OSM-ID → GeoJSON (z. B. R123924 Rhein; mit --max-zoom für Karten)")
     .argument("<osmId>", "N… W… oder R…"),
 ).action((query: string, opts) =>
   runFetch(query, { ...opts, intent: "lookup", osmId: query }),
