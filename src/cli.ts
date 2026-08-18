@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { Command } from "commander";
+import { getConfig, requireUserAgent } from "./config.js";
+import { explain, fetchGeo, runOverpass } from "./fetch.js";
+import { decideRoute } from "./router/decide.js";
+import { parseOsmId } from "./router/intents.js";
+import { parseTagString } from "./router/tagMap.js";
+import type { FetchOptions, GeometryMode, Intent, Scale, Source } from "./types.js";
+
+const program = new Command();
+program.name("geo").description("GeoJSON aus Nominatim, Overpass und Natural Earth").version("0.1.0");
+
+function parseBbox(raw: string | undefined): FetchOptions["bbox"] {
+  if (!raw) return undefined;
+  const p = raw.split(",").map(Number);
+  if (p.length !== 4 || p.some((n) => !Number.isFinite(n))) {
+    throw new Error("--bbox erwartet west,south,east,north");
+  }
+  return [p[0]!, p[1]!, p[2]!, p[3]!];
+}
+
+function commonOpts(cmd: Command): Command {
+  return cmd
+    .option("-o, --out <file>", "GeoJSON-Datei (sonst nur Kurzinfo auf stdout)")
+    .option("--intent <intent>", "auto|place|boundary|features|reverse|lookup", "auto")
+    .option("--source <source>", "auto|nominatim|overpass|hybrid|naturalearth", "auto")
+    .option("--geometry <mode>", "none|bbox|centroid|full", "full")
+    .option("--simplify <n>", "Toleranz in Grad, oder auto", "auto")
+    .option("--limit <n>", "max. Features", "200")
+    .option("--lang <code>", "Sprache", "de")
+    .option("--bbox <west,south,east,north>", "Suchraum")
+    .option("--tags <key=value,...>", "OSM-Tags")
+    .option("--osm-id <id>", "z. B. R62422")
+    .option("--scale <scale>", "110m|50m|10m|auto", "auto")
+    .option("--timeout <sec>", "Overpass-Timeout", "25");
+}
+
+function toOptions(opts: Record<string, string | undefined>, query?: string): FetchOptions {
+  const simplifyRaw = opts.simplify ?? "auto";
+  const simplify = simplifyRaw === "auto" ? "auto" : Number(simplifyRaw);
+  return {
+    query,
+    intent: opts.intent as Intent,
+    source: opts.source as Source,
+    geometry: opts.geometry as GeometryMode,
+    simplify: typeof simplify === "number" && !Number.isFinite(simplify) ? "auto" : simplify,
+    limit: Number(opts.limit ?? 200),
+    lang: opts.lang,
+    bbox: parseBbox(opts.bbox),
+    tags: opts.tags ? parseTagString(opts.tags) : undefined,
+    osmId: opts.osmId ? (parseOsmId(opts.osmId) ?? opts.osmId) : undefined,
+    scale: opts.scale as Scale,
+    timeoutSec: Number(opts.timeout ?? 25),
+  };
+}
+
+async function emit(result: Awaited<ReturnType<typeof fetchGeo>>, out: string | undefined): Promise<void> {
+  const { geo, ...fc } = result;
+  if (out) {
+    const abs = path.resolve(out);
+    await mkdir(path.dirname(abs), { recursive: true });
+    const body = JSON.stringify({ ...fc, geo }, null, 2);
+    await writeFile(abs, body);
+    geo.path = abs;
+    geo.bytes = Buffer.byteLength(body);
+  }
+  const summary = {
+    path: geo.path,
+    bytes: geo.bytes,
+    source: geo.source,
+    reason: geo.reason,
+    featureCount: geo.featureCount,
+    simplified: geo.simplified,
+    bbox: geo.bbox,
+    attribution: geo.attribution,
+    warnings: geo.warnings,
+    queries: geo.queries,
+  };
+  process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+}
+
+function runFetch(query: string | undefined, opts: Record<string, string | undefined>): Promise<void> {
+  const cfg = getConfig();
+  const options = toOptions(opts, query);
+  const route = decideRoute(options);
+  if (route.source !== "naturalearth") requireUserAgent(cfg);
+  return fetchGeo(cfg, options).then((r) => emit(r, opts.out));
+}
+
+commonOpts(
+  program
+    .command("fetch")
+    .description("Hauptbefehl: Router wählt Quelle, schreibt GeoJSON")
+    .argument("<query>", "Ort, Features, Koordinaten oder OSM-ID"),
+).action((query: string, opts) => runFetch(query, opts));
+
+commonOpts(
+  program
+    .command("geocode")
+    .description("Nur Nominatim-Suche")
+    .argument("<query>"),
+).action((query: string, opts) =>
+  runFetch(query, { ...opts, intent: "place", source: "nominatim" }),
+);
+
+commonOpts(
+  program
+    .command("reverse")
+    .description("Koordinate → Adresse")
+    .argument("<lat,lon>"),
+).action((query: string, opts) =>
+  runFetch(query, { ...opts, intent: "reverse", source: "nominatim" }),
+);
+
+commonOpts(
+  program
+    .command("lookup")
+    .description("OSM-ID → GeoJSON")
+    .argument("<osmId>", "N… W… oder R…"),
+).action((query: string, opts) =>
+  runFetch(query, { ...opts, intent: "lookup", osmId: query }),
+);
+
+commonOpts(
+  program
+    .command("features")
+    .description("Tags in einem Gebiet (Hybrid)")
+    .argument("<query>", "z. B. Museen in Mainz"),
+).action((query: string, opts) =>
+  runFetch(query, { ...opts, intent: "features" }),
+);
+
+commonOpts(
+  program
+    .command("overpass")
+    .description("Rohe Overpass-QL, Ausgabe GeoJSON")
+    .argument("<ql>"),
+).action(async (ql: string, opts) => {
+  const cfg = getConfig();
+  requireUserAgent(cfg);
+  const result = await runOverpass(cfg, ql, toOptions(opts));
+  await emit(result, opts.out);
+});
+
+program
+  .command("explain")
+  .description("Trockenlauf: welche Quelle, ohne Request")
+  .argument("<query>")
+  .option("--intent <intent>", "auto", "auto")
+  .option("--source <source>", "auto", "auto")
+  .option("--tags <tags>")
+  .option("--osm-id <id>")
+  .option("--scale <scale>", "auto", "auto")
+  .action((query: string, opts) => {
+    const result = explain(toOptions(opts, query));
+    process.stdout.write(`${JSON.stringify(result.geo, null, 2)}\n`);
+  });
+
+program.parseAsync(process.argv).catch((err) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});

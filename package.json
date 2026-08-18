@@ -1,0 +1,40 @@
+{
+  "name": "geo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CLI und Library für GeoJSON aus Nominatim, Overpass und Natural Earth",
+  "type": "module",
+  "bin": {
+    "geo": "./dist/cli.js"
+  },
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "geo": "tsx src/cli.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "data:ne": "tsx scripts/pull-naturalearth.ts"
+  },
+  "dependencies": {
+    "@turf/bbox": "^7.2.0",
+    "@turf/bbox-polygon": "^7.2.0",
+    "@turf/centroid": "^7.2.0",
+    "@turf/helpers": "^7.2.0",
+    "@turf/simplify": "^7.2.0",
+    "commander": "^14.0.0",
+    "dotenv": "^17.2.0",
+    "osmtogeojson": "3.0.0-beta.5"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^24.3.0",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}
