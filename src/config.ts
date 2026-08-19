@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config as loadDotenv } from "dotenv";
@@ -32,11 +33,35 @@ function buildUserAgent(): string {
   return agent;
 }
 
+/** User-wide config: ~/.config/georoute/.env (or $XDG_CONFIG_HOME/georoute/.env). */
+export function userEnvPath(): string {
+  const xdg = firstEnv("XDG_CONFIG_HOME");
+  const base = xdg ? path.resolve(xdg) : path.join(homedir(), ".config");
+  return path.join(base, "georoute", ".env");
+}
+
+/** User-wide cache: ~/.cache/georoute (or $XDG_CACHE_HOME/georoute). */
+export function defaultCacheDir(): string {
+  const xdg = firstEnv("XDG_CACHE_HOME");
+  const base = xdg ? path.resolve(xdg) : path.join(homedir(), ".cache");
+  return path.join(base, "georoute");
+}
+
 export function loadEnv(): void {
-  const pkgEnv = path.join(packageRoot, ".env");
-  const cwdEnv = path.join(process.cwd(), ".env");
-  if (existsSync(pkgEnv)) loadDotenv({ path: pkgEnv, quiet: true });
-  if (existsSync(cwdEnv) && cwdEnv !== pkgEnv) loadDotenv({ path: cwdEnv, quiet: true });
+  const shellEnv = { ...process.env };
+  const layers = [
+    path.join(packageRoot, ".env"),
+    userEnvPath(),
+    path.join(process.cwd(), ".env"),
+  ].filter((p, i, all) => all.indexOf(p) === i && existsSync(p));
+
+  for (const [i, envPath] of layers.entries()) {
+    loadDotenv({ path: envPath, quiet: true, override: i > 0 });
+  }
+
+  for (const [key, value] of Object.entries(shellEnv)) {
+    if (value !== undefined) process.env[key] = value;
+  }
 }
 
 export function getConfig(): GeoConfig {
@@ -51,7 +76,7 @@ export function getConfig(): GeoConfig {
   ];
   const unique = [...new Set(overpassUrls)];
   const ttlSec = Number(firstEnv("GEO_CACHE_TTL_SECONDS") ?? "86400");
-  const cacheDir = firstEnv("GEO_CACHE_DIR") ?? path.join(packageRoot, ".cache/georoute");
+  const cacheDir = firstEnv("GEO_CACHE_DIR") ?? defaultCacheDir();
   return {
     userAgent,
     nominatimUrl: (firstEnv("GEO_NOMINATIM_URL") ?? "https://nominatim.openstreetmap.org").replace(
@@ -73,7 +98,7 @@ export function getConfig(): GeoConfig {
 export function requireUserAgent(cfg: GeoConfig): void {
   if (!cfg.userAgent) {
     throw new Error(
-      "GEO_USER_AGENT fehlt. Kopie .env.example nach .env und setze z. B. georoute/0.1 (du@example.com).",
+      `GEO_USER_AGENT fehlt. Setze z. B. georoute/0.1 (du@example.com) in ${userEnvPath()}, ./.env oder export GEO_USER_AGENT=…`,
     );
   }
 }

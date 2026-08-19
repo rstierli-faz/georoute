@@ -37,7 +37,7 @@ npm run georoute -- fetch "alle Kreise in Hessen" --for-map -o public/he-kreise.
 cp .env.example .env
 # GEO_USER_AGENT=georoute/0.1 (name@example.com)  — Pflicht für OSM (Nominatim/Overpass)
 npm install
-npm run data:ne   # einmalig, wenn Ländergrenzen (Natural Earth) gebraucht werden
+npm run data:ne   # optional — Natural Earth vorab nach data/ (sonst Auto-Download beim ersten Länder-fetch)
 ```
 
 - **Node ≥ 22**

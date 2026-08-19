@@ -39,15 +39,37 @@ npm install -g georoute
 georoute fetch "alle Kreise in Hessen" --for-map -o public/he-kreise.geojson
 ```
 
-Für **OSM** (Nominatim/Overpass): `GEO_USER_AGENT` setzen, z. B. in `.env` neben dem Aufruf oder in der Shell:
+**Hinweis — Ländergrenzen (Natural Earth):** Beim ersten `fetch "Deutschland"` lädt georoute die passende Datei (~1–3 MB) nach `~/.cache/georoute/naturalearth/` und nutzt sie danach offline. Im Clone optional vorab `npm run data:ne` → `data/naturalearth/` (schneller, offline-first).
+
+### Konfiguration (`.env`)
+
+Für **OSM** (Nominatim/Overpass) braucht georoute `GEO_USER_AGENT` mit erreichbarer Mail — [Nominatim-Policy](https://operations.osmfoundation.org/policies/nominatim/). Natural Earth / BKG brauchen keinen User-Agent.
+
+**Priorität** (höhere Zeile gewinnt; `export` in der Shell schlägt alles):
+
+| Priorität | Ort | Wann |
+|---|---|---|
+| 1 | Shell (`export GEO_USER_AGENT=…`) | optional, überall gültig |
+| 2 | `./.env` im **aktuellen Verzeichnis** | pro Viz-Projekt |
+| 3 | `~/.config/georoute/.env` | **empfohlen bei `npm i -g`** |
+| 4 | `.env` neben der georoute-Installation | selten (Clone) |
+
+**Einmalig für globale Nutzung** (von überall, ohne Projekt-`.env`):
 
 ```bash
-export GEO_USER_AGENT="georoute/0.1 (du@example.com)"
+mkdir -p ~/.config/georoute
+cp .env.example ~/.config/georoute/.env
+# GEO_USER_AGENT=georoute/0.1 (du@example.com) eintragen
 ```
 
-Natural Earth / BKG brauchen keinen User-Agent.
+Alternativ getrennt:
 
-**Hinweis:** Das npm-Package enthält die CLI (`dist/`), aber **keine** Natural-Earth-Dateien. Länder wie `Deutschland` brauchen lokal `data/naturalearth/` — siehe [Clone](#clone--entwicklung) oder nutze BKG/OSM-Queries.
+```bash
+GEO_USER_AGENT=georoute/0.1
+GEO_CONTACT_EMAIL=du@example.com
+```
+
+Pro Viz-Projekt optional `./.env` (überschreibt User-Config) — `.env.example` ins Git, `.env` in `.gitignore`.
 
 ### Clone & Entwicklung
 
@@ -60,7 +82,7 @@ cd georoute
 npm install              # baut dist/ automatisch (postinstall)
 cp .env.example .env
 # GEO_USER_AGENT=georoute/0.1 (du@example.com)  — Pflicht für OSM
-npm run data:ne          # Natural Earth → data/ (Pflicht für Ländergrenzen)
+npm run data:ne          # optional: Natural Earth → data/ (offline-first, statt Auto-Download)
 ```
 
 Aufrufe im Repo — **`npm run georoute --`**, nicht `npx georoute` (löst im Repo-Root oft falsch auf):

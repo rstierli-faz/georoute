@@ -29,4 +29,4 @@ npm run georoute -- snippet <datei>.geojson --id <name>
 - Orte/Bundesländer → Nominatim; `Museen in Mainz` → Hybrid.
 - stdout ist Kurzinfo; Geometrie nur in `-o`.
 - `.env` mit `GEO_USER_AGENT` liegt im Georoute-Repo (nicht committen).
-- `data/` ist gitignored; bei Bedarf `npm run data:ne`.
+- Natural Earth: beim ersten Länder-fetch Auto-Download nach `~/.cache/georoute/`; optional im Clone `npm run data:ne`.

@@ -4,7 +4,6 @@ import path from "node:path";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { packageRoot } from "../config.js";
 import type { GeoConfig } from "../config.js";
-import type { Scale } from "../types.js";
 import { geoRequest } from "../clients/http.js";
 
 const VERSION = "v5.1.2";
@@ -35,16 +34,20 @@ export async function loadCountries(
       return JSON.parse(raw) as FeatureCollection<Geometry>;
     }
   }
-  if (scale !== "10m") {
-    throw new Error(
-      `Natural Earth ${scale} fehlt. Im Geo-Repo: npm run data:ne`,
-    );
-  }
-  const text = await geoRequest(cfg, rawUrl(scale), { kind: "other", timeoutMs: 120_000 });
-  JSON.parse(text);
+
   const dest = cachePath(cfg, scale);
+  process.stderr.write(`georoute: Natural Earth ${scale} fehlt — lade nach ${dest} …\n`);
+  const text = await geoRequest(cfg, rawUrl(scale), {
+    kind: "other",
+    timeoutMs: 120_000,
+    headers: {
+      "User-Agent": cfg.userAgent || "georoute/0.1 (natural-earth)",
+    },
+  });
+  JSON.parse(text);
   await mkdir(path.dirname(dest), { recursive: true });
   await writeFile(dest, text);
+  process.stderr.write(`georoute: Natural Earth ${scale} gespeichert (${text.length} bytes)\n`);
   return JSON.parse(text) as FeatureCollection<Geometry>;
 }
 
