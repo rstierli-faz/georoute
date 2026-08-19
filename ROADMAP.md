@@ -2,7 +2,7 @@
 
 Stand: 2026-08-18  
 Repo: `geo_mcp_source`  
-Status: **CLI produktiv** (`georoute`) — Fetch (Nominatim / Overpass / Natural Earth / **BKG VG250**), **`georoute import`** (GeoJSON / Shapefile-ZIP per URL), Datei-Tools (inspect, clip, join, PMTiles, …), **`--for-map` / `--max-zoom`**. Agent-Doku: `docs/langdock-agent.md`. MCP später.
+Status: **CLI produktiv** (`georoute`) — Fetch (Nominatim / Overpass / Natural Earth / **BKG VG250**), **`georoute import`** (GeoJSON / Shapefile-ZIP per URL), Datei-Tools (inspect, clip, join, PMTiles, …), **`--for-map` / `--max-zoom`**. Agent-Doku: `docs/langdock-instructions.md` + `docs/langdock-knowledge.md`. MCP später.
 
 Ziel dieses Dokuments: alle Infos, Entscheidungen und TODOs für einen MCP-Server, der Karten- und Geodaten als **GeoJSON** liefert. **Nominatim** und **Overpass** für Orte/OSM-Objekte; **Natural Earth** für Ländergrenzen; **BKG VG250** für amtliche DE-Verwaltung; **`georoute import`** für Wahlkreise und andere externe Quellen (URL / lokale Datei). Der Router entscheidet bei `fetch`, welche Live-Quelle passt. Weitere APIs folgen in späteren Phasen.
 
@@ -310,7 +310,7 @@ Ohne installiertes tippecanoe: Tool bricht klar ab („tippecanoe not found“),
 | Befehl | `georoute import <url-or-path> -o … [--for-map \| --max-zoom N] [--attribution "…"]` |
 | Formate | `.geojson`, `.json`, `.zip` (Shapefile), `.shp` (+ `.dbf`) |
 | Remote | Download + Cache unter `.cache/georoute/`; Spec wird getrimmt (Whitespace) |
-| BTW 2025 | Shapefile-ZIP der Bundeswahlleiterin — URL in README / `docs/langdock-agent.md` |
+| BTW 2025 | Shapefile-ZIP der Bundeswahlleiterin — URL in README / `docs/langdock-knowledge.md` |
 | Kein Router | `fetch "alle Bundestagswahlkreise"` gibt es **nicht** (bewusst entfernt) |
 | Attribution | `--attribution` empfohlen; Warnung wenn fehlend |
 
@@ -437,7 +437,9 @@ geo_mcp_source/
   ROADMAP.md
   README.md
   docs/
-    langdock-agent.md     ← Wissensbasis für Langdock-Agent (npm-Befehle)
+    langdock-instructions.md  ← Langdock-Anweisungen
+    langdock-knowledge.md     ← Langdock-Wissensdatenbank
+    langdock-agent.md         ← Index auf die beiden Dateien
   package.json
   src/
     cli.ts
@@ -616,7 +618,7 @@ Regel: lieber **wenige Tools, die Dateien im Workspace verarbeiten**, als noch e
 
 ### 5.8 Agent-Anbindung (Langdock, implementiert)
 
-`docs/langdock-agent.md` — Wissensbasis für Agenten, die **nur `npm run georoute -- …`-Befehle** ausgeben (Router-Tabelle, BTW-URL, Verbote, `--source`-Priorität). MCP-Adapter kann dieselbe Doku als Tool-Beschreibung nutzen.
+`docs/langdock-instructions.md` (Anweisungen) und `docs/langdock-knowledge.md` (Wissensdatenbank) — Agent gibt nur CLI-Befehle aus (`georoute …` oder im Clone `npm run georoute -- …`). MCP-Adapter kann die Knowledge-Doku als Tool-Beschreibung nutzen.
 
 ### 5.9 MCP-Extras (Backlog)
 
@@ -679,7 +681,7 @@ Regel: lieber **wenige Tools, die Dateien im Workspace verarbeiten**, als noch e
 - [x] `--for-map` / `--max-zoom` + topologie-erhaltende Vereinfachung
 - [x] Disk-Cache (Nominatim, Overpass, Import)
 - [x] Datei-Tools: inspect, bbox, centroid, simplify, clip, dissolve, join, attribution, snippet, pmtiles
-- [x] `docs/langdock-agent.md` für externe Agenten
+- [x] `docs/langdock-instructions.md` + `docs/langdock-knowledge.md` für externe Agenten
 
 ### Phase 2 — Härten
 
@@ -716,4 +718,4 @@ Phase 1 ist abgeschlossen. Sinnvolle nächste Schritte (Priorität offen):
 3. **Phase 2** — robusteres Overpass-Error-Handling, mehr Tag-Mappings
 4. ~~**Projektname** festlegen~~ → **`georoute`**
 
-Referenz für Agenten: `docs/langdock-agent.md` · Nutzer-Doku: `README.md`
+Referenz für Agenten: `docs/langdock-instructions.md` + `docs/langdock-knowledge.md` · Nutzer-Doku: `README.md`
