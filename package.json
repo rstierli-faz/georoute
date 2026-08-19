@@ -1,8 +1,34 @@
 {
   "name": "georoute",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
   "description": "CLI und Library: GeoJSON-Router für Nominatim, Overpass, Natural Earth und BKG",
+  "author": "Rainer Stierli <r.stierli@faz.de>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rstierli-faz/georoute.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rstierli-faz/georoute/issues"
+  },
+  "homepage": "https://github.com/rstierli-faz/georoute#readme",
+  "keywords": [
+    "geojson",
+    "geocoding",
+    "geospatial",
+    "cli",
+    "nominatim",
+    "overpass",
+    "openstreetmap",
+    "natural-earth",
+    "bkg",
+    "maplibre",
+    "shapefile",
+    "pmtiles",
+    "germany",
+    "choropleth"
+  ],
   "type": "module",
   "bin": {
     "georoute": "./dist/cli.js"
@@ -10,6 +36,11 @@
   "exports": {
     ".": "./dist/index.js"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "engines": {
     "node": ">=22"
   },
