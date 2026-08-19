@@ -20,22 +20,68 @@ Kein MCP in Phase 1 — Commands im Terminal oder durch den Cursor-Agenten.
 
 ## Setup
 
+Node **≥ 22**. Zwei Wege — je nachdem, ob du nur nutzen oder entwickeln willst.
+
+### npm (Nutzen)
+
+Im Viz-Projekt oder beliebigem Ordner — **nicht** im geklonten Repo-Root:
+
 ```bash
-cp .env.example .env
-# GEO_USER_AGENT setzen, z. B. georoute/0.1 (du@example.com)
-npm install
-npm run data:ne          # Natural Earth nach data/ (lokal, nicht im Git)
-npm run build            # optional, für dist/ und npx georoute
+npm install georoute
+# oder einmalig ohne Install:
+npx georoute explain "alle Kreise in Hessen"
 ```
 
-Lokal ohne Build:
+Global:
+
+```bash
+npm install -g georoute
+georoute fetch "alle Kreise in Hessen" --for-map -o public/he-kreise.geojson
+```
+
+Für **OSM** (Nominatim/Overpass): `GEO_USER_AGENT` setzen, z. B. in `.env` neben dem Aufruf oder in der Shell:
+
+```bash
+export GEO_USER_AGENT="georoute/0.1 (du@example.com)"
+```
+
+Natural Earth / BKG brauchen keinen User-Agent.
+
+**Hinweis:** Das npm-Package enthält die CLI (`dist/`), aber **keine** Natural-Earth-Dateien. Länder wie `Deutschland` brauchen lokal `data/naturalearth/` — siehe [Clone](#clone--entwicklung) oder nutze BKG/OSM-Queries.
+
+### Clone & Entwicklung
+
+GitHub liefert nur Source — `dist/` und `data/` sind nicht im Repo.
+
+```bash
+git clone https://github.com/rstierli-faz/georoute.git
+cd georoute
+
+npm install              # baut dist/ automatisch (postinstall)
+cp .env.example .env
+# GEO_USER_AGENT=georoute/0.1 (du@example.com)  — Pflicht für OSM
+npm run data:ne          # Natural Earth → data/ (Pflicht für Ländergrenzen)
+```
+
+Aufrufe im Repo — **`npm run georoute --`**, nicht `npx georoute` (löst im Repo-Root oft falsch auf):
 
 ```bash
 npm run georoute -- explain "Deutschland"
 npm run georoute -- fetch "Deutschland" -o /tmp/de.geojson
 ```
 
-Typische Aufrufe (lokal: `npm run georoute -- …`, global: `georoute …`):
+Falls `dist/` fehlt: `npm run build`. Nach `npm install` sollte `postinstall` das automatisch erledigen.
+
+Optional global verlinken (nach Build):
+
+```bash
+npm link
+georoute fetch "Deutschland" -o /tmp/de.geojson
+```
+
+**Nicht** im geklonten Repo `npx georoute` nutzen — dort immer `npm run georoute -- …` oder `npm link` nach Build.
+
+Typische Aufrufe (lokal: `npm run georoute -- …`, global/npm: `georoute …`):
 
 ```bash
 # fetch — Router
