@@ -1,0 +1,32 @@
+---
+description: Georoute-CLI für Karten-GeoJSON und PMTiles in diesem Repo
+alwaysApply: true
+---
+
+# Georoute
+
+Karten- und Geodaten in diesem Projekt **nicht** per `curl` an Nominatim oder Overpass holen.
+
+Aus dem Repo-Root:
+
+```bash
+npm run georoute -- explain "<query>"
+npm run georoute -- fetch "<query>" -o <pfad>.geojson
+npm run georoute -- fetch "<query>" --source nominatim --max-zoom 6 -o <pfad>.geojson
+npm run georoute -- import "<url-oder-pfad>" -o <pfad>.geojson --for-map --attribution "…"
+npm run georoute -- inspect <datei>.geojson
+npm run georoute -- bbox <datei>.geojson
+npm run georoute -- simplify <datei>.geojson -o <out>.geojson --max-zoom 6
+npm run georoute -- clip <datei>.geojson --bbox w,s,e,n -o <out>.geojson
+npm run georoute -- join <geo>.geojson <csv> --geo-key ISO_A3 --csv-key iso -o <out>.geojson
+npm run georoute -- pmtiles <datei>.geojson -o <datei>.pmtiles --layer <name>
+npm run georoute -- snippet <datei>.geojson --id <name>
+```
+
+- Länder (`Deutschland`, `DE`, `alle Länder`) → Natural Earth, kein User-Agent nötig.
+- DE-Verwaltung (`Hessen`, `alle Kreise in Bayern`, AGS) → BKG VG250, kein User-Agent nötig.
+- BTW-/Landtagswahlkreise / beliebige URLs → `georoute import "<url>" -o … --attribution "…"` (GeoJSON, ZIP-Shapefile).
+- Orte/Bundesländer → Nominatim; `Museen in Mainz` → Hybrid.
+- stdout ist Kurzinfo; Geometrie nur in `-o`.
+- `.env` mit `GEO_USER_AGENT` liegt im Georoute-Repo (nicht committen).
+- `data/` ist gitignored; bei Bedarf `npm run data:ne`.

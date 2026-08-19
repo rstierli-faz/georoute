@@ -113,7 +113,7 @@ function finish(
   const coordCount = outFc.features.reduce((n, f) => n + countCoords(f.geometry), 0);
   if (!wasSimplified && coordCount > 15_000 && !opts.maxZoom) {
     meta.warnings.push(
-      `Große Geometrie (${coordCount} Koordinaten). Für Karten: --max-zoom 10 oder geo simplify -o … --max-zoom 10`,
+      `Große Geometrie (${coordCount} Koordinaten). Für Karten: --max-zoom 10 oder georoute simplify -o … --max-zoom 10`,
     );
   }
 
@@ -358,7 +358,7 @@ export async function importGeo(
     opts.spec,
     opts.noCache,
   );
-  if (fromCache) warnings.push("Quelldaten aus Cache (.cache/geo/)");
+  if (fromCache) warnings.push("Quelldaten aus Cache (.cache/georoute/)");
   if (!opts.attribution?.trim()) {
     warnings.push("Keine --attribution gesetzt (für fremde Quellen empfohlen, z. B. dl-de/by-2-0)");
   }

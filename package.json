@@ -1,11 +1,11 @@
 {
-  "name": "geo",
+  "name": "georoute",
   "version": "0.1.0",
   "private": true,
-  "description": "CLI und Library für GeoJSON aus Nominatim, Overpass und Natural Earth",
+  "description": "CLI und Library: GeoJSON-Router für Nominatim, Overpass, Natural Earth und BKG",
   "type": "module",
   "bin": {
-    "geo": "./dist/cli.js"
+    "georoute": "./dist/cli.js"
   },
   "exports": {
     ".": "./dist/index.js"
@@ -15,7 +15,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "geo": "tsx src/cli.ts",
+    "georoute": "tsx src/cli.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "data:ne": "tsx scripts/pull-naturalearth.ts"

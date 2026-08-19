@@ -169,7 +169,7 @@ export function registerFileCommands(program: Command): void {
     .description("GeoJSON → PMTiles für MapLibre (braucht tippecanoe)")
     .argument("<file>")
     .requiredOption("-o, --out <file>")
-    .option("--layer <name>", "source-layer / Layer-Name", "geo")
+    .option("--layer <name>", "source-layer / Layer-Name", "georoute")
     .option("--minzoom <n>", "min zoom", "0")
     .option("--maxzoom <n>", "max zoom oder g für auto", "10")
     .action(async (file: string, opts: { out: string; layer: string; minzoom: string; maxzoom: string }) => {
@@ -215,7 +215,7 @@ export function registerFileCommands(program: Command): void {
     .command("snippet")
     .description("MapLibre source + layer JSON zum Einfügen in Svelte/JS")
     .argument("<file>")
-    .option("--id <name>", "source/layer id", "geo")
+    .option("--id <name>", "source/layer id", "georoute")
     .option("--kind <kind>", "geojson|pmtiles", "geojson")
     .action(async (file: string, opts: { id: string; kind: string }) => {
       const kind = opts.kind === "pmtiles" ? "pmtiles" : "geojson";

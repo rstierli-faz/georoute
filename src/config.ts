@@ -51,7 +51,7 @@ export function getConfig(): GeoConfig {
   ];
   const unique = [...new Set(overpassUrls)];
   const ttlSec = Number(firstEnv("GEO_CACHE_TTL_SECONDS") ?? "86400");
-  const cacheDir = firstEnv("GEO_CACHE_DIR") ?? path.join(packageRoot, ".cache/geo");
+  const cacheDir = firstEnv("GEO_CACHE_DIR") ?? path.join(packageRoot, ".cache/georoute");
   return {
     userAgent,
     nominatimUrl: (firstEnv("GEO_NOMINATIM_URL") ?? "https://nominatim.openstreetmap.org").replace(
@@ -73,7 +73,7 @@ export function getConfig(): GeoConfig {
 export function requireUserAgent(cfg: GeoConfig): void {
   if (!cfg.userAgent) {
     throw new Error(
-      "GEO_USER_AGENT fehlt. Kopie .env.example nach .env und setze z. B. geo/0.1 (du@example.com).",
+      "GEO_USER_AGENT fehlt. Kopie .env.example nach .env und setze z. B. georoute/0.1 (du@example.com).",
     );
   }
 }

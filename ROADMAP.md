@@ -2,9 +2,9 @@
 
 Stand: 2026-08-18  
 Repo: `geo_mcp_source`  
-Status: **CLI produktiv** — Fetch (Nominatim / Overpass / Natural Earth / **BKG VG250**), **`geo import`** (GeoJSON / Shapefile-ZIP per URL), Datei-Tools (inspect, clip, join, PMTiles, …), **`--for-map` / `--max-zoom`**. Agent-Doku: `docs/langdock-agent.md`. MCP später.
+Status: **CLI produktiv** (`georoute`) — Fetch (Nominatim / Overpass / Natural Earth / **BKG VG250**), **`georoute import`** (GeoJSON / Shapefile-ZIP per URL), Datei-Tools (inspect, clip, join, PMTiles, …), **`--for-map` / `--max-zoom`**. Agent-Doku: `docs/langdock-agent.md`. MCP später.
 
-Ziel dieses Dokuments: alle Infos, Entscheidungen und TODOs für einen MCP-Server, der Karten- und Geodaten als **GeoJSON** liefert. **Nominatim** und **Overpass** für Orte/OSM-Objekte; **Natural Earth** für Ländergrenzen; **BKG VG250** für amtliche DE-Verwaltung; **`geo import`** für Wahlkreise und andere externe Quellen (URL / lokale Datei). Der Router entscheidet bei `fetch`, welche Live-Quelle passt. Weitere APIs folgen in späteren Phasen.
+Ziel dieses Dokuments: alle Infos, Entscheidungen und TODOs für einen MCP-Server, der Karten- und Geodaten als **GeoJSON** liefert. **Nominatim** und **Overpass** für Orte/OSM-Objekte; **Natural Earth** für Ländergrenzen; **BKG VG250** für amtliche DE-Verwaltung; **`georoute import`** für Wahlkreise und andere externe Quellen (URL / lokale Datei). Der Router entscheidet bei `fetch`, welche Live-Quelle passt. Weitere APIs folgen in späteren Phasen.
 
 ---
 
@@ -59,7 +59,7 @@ Du bist eine Person, lokal in Cursor, Output soll **Dateien im Viz-Projekt** sei
 
 | | CLI / Library | MCP als einziges Produkt |
 |---|---|---|
-| Agent in Cursor | `npx geo fetch …` geht sehr gut | Tools in der Sidebar, etwas bequemer |
+| Agent in Cursor | `npx georoute fetch …` geht sehr gut | Tools in der Sidebar, etwas bequemer |
 | Debug | Terminal, Tests, gleiche Commands | stdio, schwerer zu reproduzieren |
 | Große Geometrien | Datei + kurze Stats auf stdout | Gefahr, GeoJSON in den Chat zu kippen |
 | Nutzen außerhalb Cursor | Script, CI, anderes Repo | nur Hosts mit MCP |
@@ -67,7 +67,7 @@ Du bist eine Person, lokal in Cursor, Output soll **Dateien im Viz-Projekt** sei
 
 Was sich lohnt, **nicht** von Hand vom LLM per `curl` machen zu lassen: Nominatim-Policy (User-Agent, 1 req/s), Overpass-QL, Router, Cache. Das ist der Kern — egal ob CLI oder MCP.
 
-**Vorgehen:** ein Repo, `src/` = Library, `bin/geo` = CLI (Phase 1). MCP-Server als **dünne Schicht** dieselben Funktionen, wenn die CLI im Alltag nervt oder du die Tools fest in Cursor hängen willst. Nicht umgekehrt „erst MCP, CLI irgendwann“.
+**Vorgehen:** ein Repo, `src/` = Library, `bin/georoute` = CLI (Phase 1). MCP-Server als **dünne Schicht** dieselben Funktionen, wenn die CLI im Alltag nervt oder du die Tools fest in Cursor hängen willst. Nicht umgekehrt „erst MCP, CLI irgendwann“.
 
 MCP lokal laufen lassen ist billig. Einen ganzen MCP **zu stemmen**, bevor der Kern steht, nicht.
 
@@ -79,24 +79,24 @@ Einmal: Repo klonen, `.env.example` → `.env` mit `GEO_USER_AGENT`, `npm instal
 
 ```bash
 # Länderfläche → Datei im aktuellen Projekt
-geo fetch "Deutschland" --for-map -o public/de.geojson
+georoute fetch "Deutschland" --for-map -o public/de.geojson
 
 # DE-Verwaltung (Router → BKG)
-geo fetch "alle Kreise in Hessen" --for-map -o public/he-kreise.geojson
+georoute fetch "alle Kreise in Hessen" --for-map -o public/he-kreise.geojson
 
 # OSM-Features in einem Ort
-geo fetch "Museen in Mainz" -o public/museums.geojson
+georoute fetch "Museen in Mainz" -o public/museums.geojson
 
 # Wahlkreise / fremde Quellen (kein fetch-Router)
-geo import "https://…/wahlkreise.zip" --for-map -o public/wk.geojson --attribution "…"
+georoute import "https://…/wahlkreise.zip" --for-map -o public/wk.geojson --attribution "…"
 
 # danach Tiles für MapLibre
-geo pmtiles public/museums.geojson -o public/museums.pmtiles --layer museums
+georoute pmtiles public/museums.geojson -o public/museums.pmtiles --layer museums
 ```
 
 Stdout bleibt kurz: Pfad, Feature-Anzahl, Quelle, Attribution. Die Geometrie steht in der Datei, nicht im Chat.
 
-Cursor: „Hol die Grenze von Hessen als GeoJSON nach `src/lib/data/hessen.geojson`.“ Der Agent ruft `geo fetch …` auf — nicht roh `curl` auf Nominatim.
+Cursor: „Hol die Grenze von Hessen als GeoJSON nach `src/lib/data/hessen.geojson`.“ Der Agent ruft `georoute fetch …` auf — nicht roh `curl` auf Nominatim.
 
 Später optional MCP in Cursor einhängen: dieselben Aktionen als Tools, ohne Commands zu tippen. Nicht nötig für den Alltag.
 
@@ -177,7 +177,7 @@ Das ist die Kernfunktion des MCP. Der Agent soll möglichst **ein** High-Level-T
 | OSM-ID | `R62422` | **Nominatim** `/lookup` | Einfach, oft inkl. Polygon |
 | Alle Features eines Typs | „alle Museen in Mainz“ | **Hybrid** | Nominatim findet Area, Overpass holt Tags |
 | Tag + Bbox | Restaurants in `[south,west,north,east]` | **Overpass** | Nominatim ungeeignet für POI-Mengen |
-| Wahlkreise / GovData / Shapefile-URL | BTW-ZIP, Landtags-GeoJSON | **`geo import`** | Kein Router — URL/Pfad + `--attribution` |
+| Wahlkreise / GovData / Shapefile-URL | BTW-ZIP, Landtags-GeoJSON | **`georoute import`** | Kein Router — URL/Pfad + `--attribution` |
 | Unscharfer Name ohne Tags | „Eiffelturm“ | **Nominatim** | Suche nach Bedeutung |
 
 **Router-Overrides (entschieden):**
@@ -272,13 +272,13 @@ Geofabrik-Bundesländer-Extracts (z. B. nur Hessen) sind leichter als ganz DE, f
 
 **Entscheidung:** Kanonisches Zwischenformat bleibt **GeoJSON**. PMTiles ist ein **abgeleitetes Artefakt** für MapLibre (eine Datei, HTTP-Range-Requests, kein Tileserver).
 
-CLI: `geo pmtiles in.geojson -o out.pmtiles --layer <name>` (tippecanoe, Default-Zoom 0–10, `--maxzoom g` für `-zg`).
+CLI: `georoute pmtiles in.geojson -o out.pmtiles --layer <name>` (tippecanoe, Default-Zoom 0–10, `--maxzoom g` für `-zg`).
 
 Typischer Ablauf:
 
 ```
-geo fetch "…" -o data.geojson
-geo pmtiles data.geojson -o data.pmtiles --layer museums
+georoute fetch "…" -o data.geojson
+georoute pmtiles data.geojson -o data.pmtiles --layer museums
 ```
 
 | Thema | Festlegung |
@@ -301,15 +301,15 @@ tippecanoe -zg -o out.pmtiles -l museums --drop-densest-as-needed in.geojson
 
 Ohne installiertes tippecanoe: Tool bricht klar ab („tippecanoe not found“), kein stiller JS-Fallback.
 
-### 2.7 `geo import` — externe Quellen (entschieden, implementiert)
+### 2.7 `georoute import` — externe Quellen (entschieden, implementiert)
 
 **Entscheidung:** Wahlkreise, GovData, Landesportale und beliebige GeoJSON/Shapefile-URLs **nicht** im Router hardcoden — generischer Import.
 
 | Thema | Festlegung |
 |---|---|
-| Befehl | `geo import <url-or-path> -o … [--for-map \| --max-zoom N] [--attribution "…"]` |
+| Befehl | `georoute import <url-or-path> -o … [--for-map \| --max-zoom N] [--attribution "…"]` |
 | Formate | `.geojson`, `.json`, `.zip` (Shapefile), `.shp` (+ `.dbf`) |
-| Remote | Download + Cache unter `.cache/geo/`; Spec wird getrimmt (Whitespace) |
+| Remote | Download + Cache unter `.cache/georoute/`; Spec wird getrimmt (Whitespace) |
 | BTW 2025 | Shapefile-ZIP der Bundeswahlleiterin — URL in README / `docs/langdock-agent.md` |
 | Kein Router | `fetch "alle Bundestagswahlkreise"` gibt es **nicht** (bewusst entfernt) |
 | Attribution | `--attribution` empfohlen; Warnung wenn fehlend |
@@ -334,7 +334,7 @@ Wenige, klare Tools. Lieber intern intelligent als 20 Fast-identische Tools.
 | `geo_features` | „Typ/Tags in Gebiet“. Immer Hybrid/Overpass. |
 | `geo_overpass` | Power-User: rohe Overpass-QL, Output trotzdem nach GeoJSON konvertieren. |
 | `geo_explain` | Trockenlauf: welche API, welche Query, warum — ohne Request. |
-| `geo_to_pmtiles` | GeoJSON-Datei → `.pmtiles`. CLI: `geo pmtiles` (tippecanoe). MCP später. |
+| `geo_to_pmtiles` | GeoJSON-Datei → `.pmtiles`. CLI: `georoute pmtiles` (tippecanoe). MCP später. |
 
 ### 3.2 `geo_fetch` — grobes Input-Schema
 
@@ -403,7 +403,7 @@ Jedes Tool liefert:
 
 ```
 Cursor-Agent  oder  du im Terminal
-        │  CLI: geo fetch "Museen in Mainz" -o ./data.geojson
+        │  CLI: georoute fetch "Museen in Mainz" -o ./data.geojson
         │  optional später: MCP stdio → dieselben Funktionen
         ▼
 ┌─────────────────────────────────────┐
@@ -412,7 +412,7 @@ Cursor-Agent  oder  du im Terminal
         ▼               ▼
    Nominatim         Overpass
    Natural Earth     BKG VG250
-   geo import        tippecanoe (PMTiles)
+   georoute import        tippecanoe (PMTiles)
 ```
 
 ### 4.1 Tech (Phase 1, Ist-Stand)
@@ -425,7 +425,7 @@ Cursor-Agent  oder  du im Terminal
 | Validation | manuell / Types | Zod optional für MCP-Phase |
 | OSM→GeoJSON | `osmtogeojson` | |
 | Geo-Ops | `@turf/*` + **topojson** (topology-preserving simplify) | |
-| Shapefile | `shapefile` + `fflate` | für `geo import` |
+| Shapefile | `shapefile` + `fflate` | für `georoute import` |
 | HTTP | `fetch` + Rate-Limit, Cache | `src/clients/http.ts` |
 | Config | `.env`: `GEO_USER_AGENT`, URLs, Cache-Dir | |
 | Tests | Vitest | `test/*.test.ts`, ohne Live-API-Pflicht |
@@ -482,11 +482,11 @@ geo_mcp_source/
 ```json
 {
   "mcpServers": {
-    "geo": {
+    "georoute": {
       "command": "node",
       "args": ["/Users/rstierli/git_local/geo_mcp_source/dist/index.js"],
       "env": {
-        "GEO_USER_AGENT": "geo-mcp/0.1 (rainer@…)",
+        "GEO_USER_AGENT": "georoute/0.1 (rainer@…)",
         "GEO_NOMINATIM_URL": "https://nominatim.openstreetmap.org",
         "GEO_OVERPASS_URL": "https://overpass-api.de/api/interpreter"
       }
@@ -522,7 +522,7 @@ Nominatim/Overpass bleiben die richtige Wahl für *benannte OSM-Objekte* und *Ta
 „Ländergrenze / alle Länder“ → **Natural Earth**.  
 „Hessen / alle Kreise / AGS / Mainz --intent boundary“ → **BKG VG250**.  
 „Museum in Mainz / Fluss mit --source nominatim“ → **Nominatim + Overpass**.  
-„Wahlkreise / GovData-URL“ → **`geo import`**.  
+„Wahlkreise / GovData-URL“ → **`georoute import`**.  
 „NUTS / Eurostat-kompatibel“ → später **GISCO**.  
 „Bundesstaat weltweit“ → später **geoBoundaries**.
 
@@ -583,16 +583,16 @@ Schon festgelegt oder im Backlog: Natural Earth, PMTiles, BKG/GISCO, Turf-Basics
 
 | Funktion | CLI |
 |---|---|
-| **CSV/Zahlen joinen** | `geo join geo.json zahlen.csv --geo-key ISO_A3 --csv-key iso -o …` |
-| **Inspect** | `geo inspect datei.geojson` |
-| **Simplify auf Ziel-Zoom** | `geo simplify in.geojson -o out.geojson --max-zoom 6` |
-| **Label-Punkte / Centroid** | `geo centroid in.geojson -o labels.geojson` |
-| **Dissolve** | `geo dissolve in.geojson --by AGS -o out.geojson` |
-| **Clip / Mask** | `geo clip in.geojson --bbox w,s,e,n -o …` bzw. `--mask mask.geojson` |
-| **MapLibre-Snippet** | `geo snippet in.geojson --id countries` (`--kind pmtiles`) |
-| **`fitBounds` / bbox** | `geo bbox datei.geojson` |
-| **Attribution-Block** | `geo attribution datei.geojson` oder `--osm` / `--naturalearth` / `--bkg` |
-| **PMTiles** | `geo pmtiles in.geojson -o out.pmtiles --layer name` |
+| **CSV/Zahlen joinen** | `georoute join geo.json zahlen.csv --geo-key ISO_A3 --csv-key iso -o …` |
+| **Inspect** | `georoute inspect datei.geojson` |
+| **Simplify auf Ziel-Zoom** | `georoute simplify in.geojson -o out.geojson --max-zoom 6` |
+| **Label-Punkte / Centroid** | `georoute centroid in.geojson -o labels.geojson` |
+| **Dissolve** | `georoute dissolve in.geojson --by AGS -o out.geojson` |
+| **Clip / Mask** | `georoute clip in.geojson --bbox w,s,e,n -o …` bzw. `--mask mask.geojson` |
+| **MapLibre-Snippet** | `georoute snippet in.geojson --id countries` (`--kind pmtiles`) |
+| **`fitBounds` / bbox** | `georoute bbox datei.geojson` |
+| **Attribution-Block** | `georoute attribution datei.geojson` oder `--osm` / `--naturalearth` / `--bkg` |
+| **PMTiles** | `georoute pmtiles in.geojson -o out.pmtiles --layer name` |
 
 **Nützlich, zweite Reihe:**
 
@@ -616,7 +616,7 @@ Regel: lieber **wenige Tools, die Dateien im Workspace verarbeiten**, als noch e
 
 ### 5.8 Agent-Anbindung (Langdock, implementiert)
 
-`docs/langdock-agent.md` — Wissensbasis für Agenten, die **nur `npm run geo -- …`-Befehle** ausgeben (Router-Tabelle, BTW-URL, Verbote, `--source`-Priorität). MCP-Adapter kann dieselbe Doku als Tool-Beschreibung nutzen.
+`docs/langdock-agent.md` — Wissensbasis für Agenten, die **nur `npm run georoute -- …`-Befehle** ausgeben (Router-Tabelle, BTW-URL, Verbote, `--source`-Priorität). MCP-Adapter kann dieselbe Doku als Tool-Beschreibung nutzen.
 
 ### 5.9 MCP-Extras (Backlog)
 
@@ -645,12 +645,12 @@ Regel: lieber **wenige Tools, die Dateien im Workspace verarbeiten**, als noch e
 - [ ] Public APIs vs. eigene Overpass-Instanz: erst messen
 - [x] OSM-DE komplett lokal als PBF: **nein** (siehe 2.5)
 - [x] DE-Verwaltung: **BKG VG250** implementiert
-- [x] Wahlkreise: **`geo import`**, kein fetch-Router (kein hardcodierter BWL-Client)
+- [x] Wahlkreise: **`georoute import`**, kein fetch-Router (kein hardcodierter BWL-Client)
 - [x] Default-Geometrie: **voll** mit `-o`; Karten via `--for-map` / `--max-zoom`
 - [x] Output: **stdout = Kurzinfo**, Geometrie nur mit `-o`
-- [ ] Package-/CLI-Name final: aktuell `geo` (npm); Projektname später (GeoRoute, …)
+- [x] Package-/CLI-Name: **`georoute`** (npm)
 - [x] Ländergrenzen: **Natural Earth**
-- [x] PMTiles: **tippecanoe**, CLI `geo pmtiles`
+- [x] PMTiles: **tippecanoe**, CLI `georoute pmtiles`
 - [x] Form: **CLI+Library zuerst**, MCP Adapter später
 - [ ] MCP: Tool-Descriptions EN oder DE?
 - [ ] GISCO vs. geoBoundaries: Priorität für Phase 3
@@ -666,14 +666,14 @@ Regel: lieber **wenige Tools, die Dateien im Workspace verarbeiten**, als noch e
 
 ### Phase 1 — MVP (erledigt)
 
-- [x] Repo-Grundgerüst: `package.json`, TS, Vitest, CLI `geo`, `.gitignore`, `.env.example`
-- [x] README + CLI-Hilfe (`geo --help`, `fetch --help`, `import --help`)
+- [x] Repo-Grundgerüst: `package.json`, TS, Vitest, CLI `georoute`, `.gitignore`, `.env.example`
+- [x] README + CLI-Hilfe (`georoute --help`, `fetch --help`, `import --help`)
 - [x] HTTP-Client: User-Agent, 1 req/s Nominatim, Retry, Timeout
 - [x] Nominatim: search, reverse, lookup, `polygon_geojson`
 - [x] Overpass + Hybrid (Area + Bbox-Fallback)
 - [x] Natural Earth (110m/50m/10m, `npm run data:ne`)
 - [x] **BKG VG250** WFS (Länder, Kreise, Gemeinden, AGS)
-- [x] **`geo import`** (GeoJSON, Shapefile-ZIP, URL-Cache, `--attribution`)
+- [x] **`georoute import`** (GeoJSON, Shapefile-ZIP, URL-Cache, `--attribution`)
 - [x] Router + `tagMap` + Tests; **`--source` schlägt `--intent`**
 - [x] CLI: `fetch`, `geocode`, `reverse`, `lookup`, `features`, `overpass`, `explain`, `import`
 - [x] `--for-map` / `--max-zoom` + topologie-erhaltende Vereinfachung
@@ -693,7 +693,7 @@ Regel: lieber **wenige Tools, die Dateien im Workspace verarbeiten**, als noch e
 
 - [x] Natural Earth `admin_0_countries` (110m / 50m / 10m on-demand)
 - [x] BKG VG250 WFS (DE-Verwaltung)
-- [x] `geo import` + Shapefile-Pipeline
+- [x] `georoute import` + Shapefile-Pipeline
 - [x] Datei-Tools + PMTiles + MapLibre-Snippet
 - [ ] **MCP-Adapter** (dünne Schicht über Library)
 - [ ] GISCO (EU NUTS / Eurostat-kompatible Grenzen)
@@ -714,6 +714,6 @@ Phase 1 ist abgeschlossen. Sinnvolle nächste Schritte (Priorität offen):
 1. **MCP-Adapter** — dieselben Funktionen wie CLI, Metadata-Feld `geo` beibehalten
 2. **GISCO** — NUTS / EU-Statistik-Grenzen (wenn Eurostat-Joins gebraucht werden)
 3. **Phase 2** — robusteres Overpass-Error-Handling, mehr Tag-Mappings
-4. **Projektname** festlegen (Package bleibt vorerst `geo`)
+4. ~~**Projektname** festlegen~~ → **`georoute`**
 
 Referenz für Agenten: `docs/langdock-agent.md` · Nutzer-Doku: `README.md`

@@ -1,7 +1,7 @@
-# geo
+# georoute
 
 CLI und Library: GeoJSON aus **Nominatim**, **Overpass**, **Natural Earth** und **BKG VG250** (amtliche DE-Verwaltung).  
-Ländergrenzen kommen aus Natural Earth (offline). DE-Bundesländer, Kreise und Gemeinden aus BKG WFS. Wahlkreise und andere fremde Quellen per `geo import`. OSM-Orte und Features über die Public APIs.
+Ländergrenzen kommen aus Natural Earth (offline). DE-Bundesländer, Kreise und Gemeinden aus BKG WFS. Wahlkreise und andere fremde Quellen per `georoute import`. OSM-Orte und Features über die Public APIs.
 
 Kein MCP in Phase 1 — Commands im Terminal oder durch den Cursor-Agenten.
 
@@ -16,43 +16,43 @@ Kein MCP in Phase 1 — Commands im Terminal oder durch den Cursor-Agenten.
 | `inspect`, `bbox`, `centroid`, `simplify`, `clip`, `dissolve`, `join` | GeoJSON weiterverarbeiten |
 | `pmtiles`, `snippet`, `attribution` | Karte / Impressum |
 
-`geo --help`, `geo fetch --help`, `geo import --help` für Details und Beispiele.
+`georoute --help`, `georoute fetch --help`, `georoute import --help` für Details und Beispiele.
 
 ## Setup
 
 ```bash
 cp .env.example .env
-# GEO_USER_AGENT setzen, z. B. geo/0.1 (du@example.com)
+# GEO_USER_AGENT setzen, z. B. georoute/0.1 (du@example.com)
 npm install
 npm run data:ne          # Natural Earth nach data/ (lokal, nicht im Git)
-npm run build            # optional, für dist/ und npx geo
+npm run build            # optional, für dist/ und npx georoute
 ```
 
 Lokal ohne Build:
 
 ```bash
-npm run geo -- explain "Deutschland"
-npm run geo -- fetch "Deutschland" -o /tmp/de.geojson
+npm run georoute -- explain "Deutschland"
+npm run georoute -- fetch "Deutschland" -o /tmp/de.geojson
 ```
 
-Typische Aufrufe (lokal: `npm run geo -- …`, global: `geo …`):
+Typische Aufrufe (lokal: `npm run georoute -- …`, global: `georoute …`):
 
 ```bash
 # fetch — Router
-geo fetch "Deutschland" -o public/de.geojson
-geo fetch "alle Kreise in Hessen" --for-map -o public/he-kreise.geojson
-geo fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
-geo fetch "Museen in Mainz" -o public/museums.geojson
-geo explain "alle Kreise in Bayern"
+georoute fetch "Deutschland" -o public/de.geojson
+georoute fetch "alle Kreise in Hessen" --for-map -o public/he-kreise.geojson
+georoute fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
+georoute fetch "Museen in Mainz" -o public/museums.geojson
+georoute explain "alle Kreise in Bayern"
 
 # import — Wahlkreise & fremde Quellen (kein Router)
-geo import "https://www.bundeswahlleiterin.de/dam/jcr/556bec9c-be80-4818-a368-fe6596f15f08/btw25_geometrie_wahlkreise_shp_geo.zip" \
+georoute import "https://www.bundeswahlleiterin.de/dam/jcr/556bec9c-be80-4818-a368-fe6596f15f08/btw25_geometrie_wahlkreise_shp_geo.zip" \
   --for-map -o public/btw-wk.geojson \
   --attribution "© Die Bundeswahlleiterin, Statistisches Bundesamt, Wiesbaden — Wahlkreiskarte BTW 2025; Geoinformationen © Geobasis-DE / BKG, dl-de/by-2-0"
 
 # Spezialfälle
-geo lookup R123924 --max-zoom 6 -o public/rhein6.geojson
-geo reverse "50.11,8.68" -o /tmp/rev.geojson
+georoute lookup R123924 --max-zoom 6 -o public/rhein6.geojson
+georoute reverse "50.11,8.68" -o /tmp/rev.geojson
 ```
 
 Stdout ist nur die Kurzinfo (Pfad, Anzahl, Quelle, Attribution). Die Geometrie steht in `-o` / `--out` — standardmäßig **voll** von der Quelle.
@@ -76,14 +76,14 @@ Für **Flüsse, Orte und andere OSM-Geometrie** (nicht amtliche Verwaltungsgrenz
 
 ```bash
 # Fluss als LineString, vereinfacht für Europa-Übersicht (MapLibre maxZoom 6)
-npm run geo -- fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
+npm run georoute -- fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
 
 # Stabiler über OSM-Relation (R = relation)
-npm run geo -- lookup R123924 --max-zoom 6 -o public/rhein6.geojson
+npm run georoute -- lookup R123924 --max-zoom 6 -o public/rhein6.geojson
 
 # Nur ein Abschnitt: erst holen, dann clippen
-npm run geo -- fetch "Rhein" --source nominatim --max-zoom 6 -o /tmp/rhein.geojson
-npm run geo -- clip /tmp/rhein.geojson --bbox 5.8,47.2,15.1,55.1 -o public/rhein-de.geojson
+npm run georoute -- fetch "Rhein" --source nominatim --max-zoom 6 -o /tmp/rhein.geojson
+npm run georoute -- clip /tmp/rhein.geojson --bbox 5.8,47.2,15.1,55.1 -o public/rhein-de.geojson
 ```
 
 | Kombination | Wann |
@@ -94,45 +94,45 @@ npm run geo -- clip /tmp/rhein.geojson --bbox 5.8,47.2,15.1,55.1 -o public/rhein
 | `--max-zoom 10` | Kreis / Gemeinde (oder `--for-map`) |
 | `--max-zoom 12` | Nah heranzoomen |
 
-Suchbegriffe müssen in Nominatim existieren (`Rhein` ja, `Rheinverlauf` nein → 0 Features). `--max-zoom` vereinfacht beim Fetch; alternativ volle Geometrie holen und danach `geo simplify … --max-zoom N`. Nominatim braucht `GEO_USER_AGENT` in `.env`.
+Suchbegriffe müssen in Nominatim existieren (`Rhein` ja, `Rheinverlauf` nein → 0 Features). `--max-zoom` vereinfacht beim Fetch; alternativ volle Geometrie holen und danach `georoute simplify … --max-zoom N`. Nominatim braucht `GEO_USER_AGENT` in `.env`.
 
 ### Wahlkreise und andere Quellen (`import`)
 
-Kein Router-Eintrag nötig: URL oder lokale Datei angeben. Unterstützt `.geojson`, `.json`, `.zip` (Shapefile), `.shp` (+ `.dbf`). Remote-Imports werden unter `.cache/geo/` gecacht.
+Kein Router-Eintrag nötig: URL oder lokale Datei angeben. Unterstützt `.geojson`, `.json`, `.zip` (Shapefile), `.shp` (+ `.dbf`). Remote-Imports werden unter `.cache/georoute/` gecacht.
 
 ```bash
 # BTW 2025 — alle 299 Wahlkreise (Shapefile-ZIP der Bundeswahlleiterin)
-npm run geo -- import \
+npm run georoute -- import \
   "https://www.bundeswahlleiterin.de/dam/jcr/556bec9c-be80-4818-a368-fe6596f15f08/btw25_geometrie_wahlkreise_shp_geo.zip" \
   --for-map -o public/btw-wk.geojson \
   --attribution "© Die Bundeswahlleiterin, Statistisches Bundesamt, Wiesbaden — Wahlkreiskarte BTW 2025; Geoinformationen © Geobasis-DE / BKG, dl-de/by-2-0"
 
 # Ergebnisse joinen (CSV-Spalte z. B. wkr_nr)
-npm run geo -- join public/btw-wk.geojson ergebnisse.csv --geo-key WKR_NR --csv-key wkr_nr -o public/choropleth.geojson
+npm run georoute -- join public/btw-wk.geojson ergebnisse.csv --geo-key WKR_NR --csv-key wkr_nr -o public/choropleth.geojson
 
 # GeoJSON von GovData / Landesportal (Landtagswahlkreise)
-npm run geo -- import "https://…/landtagswahlkreise.geojson" -o public/ltw.geojson --for-map \
+npm run georoute -- import "https://…/landtagswahlkreise.geojson" -o public/ltw.geojson --for-map \
   --attribution "© Landeswahlleiter, dl-de/by-2-0"
 
 # bereits heruntergeladen
-npm run geo -- import ./data/wahlkreise.zip --for-map -o public/wk.geojson --attribution "…"
+npm run georoute -- import ./data/wahlkreise.zip --for-map -o public/wk.geojson --attribution "…"
 ```
 
-Properties bleiben wie in der Quelle (BTW: `WKR_NR`, `WKR_NAME`, `LAND_NR`, `LAND_NAME`). Für Filter nach Bundesland oder einzelnem WK: volle Datei importieren, dann in der App filtern oder mit `geo clip`/`join` weiterarbeiten. `--attribution` ist empfohlen (Warnung wenn fehlend). Für Join `--geo-key` aus `geo inspect` ablesen.
+Properties bleiben wie in der Quelle (BTW: `WKR_NR`, `WKR_NAME`, `LAND_NR`, `LAND_NAME`). Für Filter nach Bundesland oder einzelnem WK: volle Datei importieren, dann in der App filtern oder mit `georoute clip`/`join` weiterarbeiten. `--attribution` ist empfohlen (Warnung wenn fehlend). Für Join `--geo-key` aus `georoute inspect` ablesen.
 
 ## Dateien weiterverarbeiten
 
 ```bash
-npm run geo -- inspect public/de.geojson
-npm run geo -- bbox public/de.geojson
-npm run geo -- centroid public/de.geojson -o public/de-label.geojson
-npm run geo -- simplify public/de.geojson -o public/de-z6.geojson --max-zoom 6
-npm run geo -- clip public/de.geojson --bbox 5,47,11,52 -o public/de-west.geojson
-npm run geo -- dissolve kreise.geojson --by AGS -o land.geojson
-npm run geo -- join laender.geojson zahlen.csv --geo-key ISO_A3 --csv-key iso -o choropleth.geojson
-npm run geo -- pmtiles public/de.geojson -o public/de.pmtiles --layer countries
-npm run geo -- snippet public/de.geojson --id countries
-npm run geo -- attribution public/de.geojson
+npm run georoute -- inspect public/de.geojson
+npm run georoute -- bbox public/de.geojson
+npm run georoute -- centroid public/de.geojson -o public/de-label.geojson
+npm run georoute -- simplify public/de.geojson -o public/de-z6.geojson --max-zoom 6
+npm run georoute -- clip public/de.geojson --bbox 5,47,11,52 -o public/de-west.geojson
+npm run georoute -- dissolve kreise.geojson --by AGS -o land.geojson
+npm run georoute -- join laender.geojson zahlen.csv --geo-key ISO_A3 --csv-key iso -o choropleth.geojson
+npm run georoute -- pmtiles public/de.geojson -o public/de.pmtiles --layer countries
+npm run georoute -- snippet public/de.geojson --id countries
+npm run georoute -- attribution public/de.geojson
 ```
 
 `pmtiles` braucht [tippecanoe](https://github.com/felt/tippecanoe) (`brew install tippecanoe`).
@@ -143,7 +143,7 @@ npm run geo -- attribution public/de.geojson
 |---|---|
 | `Deutschland`, `DE`, `alle Länder` | Natural Earth |
 | `Hessen`, `Bayern`, `alle Kreise in …` | BKG VG250 (Bundesländer, Kreise) |
-| Wahlkreise (BTW, Landtag, …) | **`geo import`** — kein `fetch`-Router |
+| Wahlkreise (BTW, Landtag, …) | **`georoute import`** — kein `fetch`-Router |
 | `alle Gemeinden in Hessen` | BKG VG250 (Gemeinden) |
 | `07315000` (AGS) | BKG VG250 (Gemeinde/Kreis/Land je Länge) |
 | `Mainz` mit `--intent boundary` | BKG VG250 (Gemeinde, Fallback Kreis) |
@@ -162,7 +162,7 @@ Nominatim: max. 1 Request/s, gültiger User-Agent, Cache an. Overpass: Queries i
 ## Library
 
 ```ts
-import { getConfig, fetchGeo } from "geo";
+import { getConfig, fetchGeo } from "georoute";
 
 const cfg = getConfig();
 const result = await fetchGeo(cfg, { query: "Deutschland" });

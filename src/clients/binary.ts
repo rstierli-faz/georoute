@@ -7,7 +7,7 @@ export async function downloadBinary(
 ): Promise<{ buffer: Buffer; contentType: string | null }> {
   const res = await fetch(url, {
     headers: {
-      "User-Agent": cfg.userAgent || "geo/0.1",
+      "User-Agent": cfg.userAgent || "georoute/0.1",
       Accept: accept,
     },
     signal: AbortSignal.timeout(120_000),

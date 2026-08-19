@@ -18,7 +18,7 @@ const BTW25_ATTRIBUTION =
 
 const program = new Command();
 program
-  .name("geo")
+  .name("georoute")
   .description(
     "GeoJSON aus Nominatim, Overpass, Natural Earth, BKG (fetch) oder URL/Shapefile (import)",
   )
@@ -34,11 +34,11 @@ Quellen:
 Weiterverarbeitung: inspect, bbox, centroid, simplify, clip, dissolve, join, pmtiles, snippet
 
 Beispiele:
-  geo fetch "Hessen" --for-map -o public/hessen.geojson
-  geo fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
-  geo import "${BTW25_SHP_URL}" --for-map -o public/btw-wk.geojson \\
+  georoute fetch "Hessen" --for-map -o public/hessen.geojson
+  georoute fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
+  georoute import "${BTW25_SHP_URL}" --for-map -o public/btw-wk.geojson \\
     --attribution "${BTW25_ATTRIBUTION}"
-  geo explain "alle Kreise in Bayern"
+  georoute explain "alle Kreise in Bayern"
 
 Stdout: Kurzinfo (Pfad, Quelle, Attribution). Geometrie nur mit -o. Siehe README.`,
   );
@@ -152,13 +152,13 @@ Router (auto):
   Deutschland, DE, alle Länder          → Natural Earth
   Hessen, alle Kreise in …, AGS         → BKG VG250
   Mainz, Museen in Mainz, R123924       → Nominatim / Overpass
-  Wahlkreise                            → geo import (kein fetch-Router)
+  Wahlkreise                            → georoute import (kein fetch-Router)
 
 Beispiele:
-  geo fetch "Deutschland" -o public/de.geojson
-  geo fetch "alle Kreise in Hessen" --for-map -o public/he-kreise.geojson
-  geo fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
-  geo fetch "Museen in Mainz" -o public/museums.geojson
+  georoute fetch "Deutschland" -o public/de.geojson
+  georoute fetch "alle Kreise in Hessen" --for-map -o public/he-kreise.geojson
+  georoute fetch "Rhein" --source nominatim --max-zoom 6 -o public/rhein6.geojson
+  georoute fetch "Museen in Mainz" -o public/museums.geojson
 
 Flüsse/Orte: --source nominatim. Karten: --for-map oder --max-zoom 6|8|10|12.
 --source hat Vorrang vor --intent (boundary + nominatim → OSM-Grenze).
@@ -243,16 +243,16 @@ program
     "after",
     `
 Für BTW-, Landtagswahlkreise und andere fremde Quellen — kein Router, URL oder Pfad angeben.
-Remote-Imports werden unter .cache/geo/ gecacht. --attribution empfohlen (Warnung wenn fehlend).
+Remote-Imports werden unter .cache/georoute/ gecacht. --attribution empfohlen (Warnung wenn fehlend).
 
 Beispiele:
-  geo import "${BTW25_SHP_URL}" \\
+  georoute import "${BTW25_SHP_URL}" \\
     --for-map -o public/btw-wk.geojson --attribution "${BTW25_ATTRIBUTION}"
-  geo import "https://…/landtagswahlkreise.geojson" -o public/ltw.geojson --for-map \\
+  georoute import "https://…/landtagswahlkreise.geojson" -o public/ltw.geojson --for-map \\
     --attribution "© Landeswahlleiter, dl-de/by-2-0"
-  geo import ./data/wahlkreise.zip --for-map -o public/wk.geojson --attribution "…"
+  georoute import ./data/wahlkreise.zip --for-map -o public/wk.geojson --attribution "…"
 
-Formate: .geojson, .json, .zip (Shapefile), .shp (+ .dbf). Join-Keys: geo inspect.`,
+Formate: .geojson, .json, .zip (Shapefile), .shp (+ .dbf). Join-Keys: georoute inspect.`,
   )
   .action(async (spec: string, opts: Record<string, string | undefined>) => {
     const cfg = getConfig();

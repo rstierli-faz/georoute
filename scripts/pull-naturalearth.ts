@@ -23,7 +23,7 @@ async function main() {
     const dest = path.join(OUT, `ne_${file.scale}_admin_0_countries.geojson`);
     process.stderr.write(`Downloading ${file.scale}…\n`);
     const res = await fetch(file.url, {
-      headers: { "User-Agent": "geo-cli/0.1 (natural-earth pull)" },
+      headers: { "User-Agent": "georoute/0.1 (natural-earth pull)" },
     });
     if (!res.ok) {
       throw new Error(`${file.url} → ${res.status} ${res.statusText}`);
